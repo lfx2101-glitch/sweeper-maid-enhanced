@@ -183,7 +183,7 @@ public final class SMCommands {
 			msg.append("\n  - ").append(Component.literal(key));
 		}
 		msg.append("\n(message templates are file-only; use /sweepermaid config get <key> to view)");
-		ctx.getSource().sendSuccess(msg, false);
+		ctx.getSource().sendSuccess(() -> msg, false);
 		return 1;
 	}
 
@@ -199,7 +199,7 @@ public final class SMCommands {
 			return 0;
 		}
 		Object value = cv.get();
-		source.sendSuccess(Component.literal("[Sweeper Maid] " + key + " = " + formatValueForDisplay(value)), false);
+		source.sendSuccess(() -> Component.literal("[Sweeper Maid] " + key + " = " + formatValueForDisplay(value)), false);
 		return 1;
 	}
 
@@ -250,7 +250,7 @@ public final class SMCommands {
 					+ " (type mismatch or save error)"));
 			return 0;
 		}
-		source.sendSuccess(Component.literal("[Sweeper Maid] " + key + " set to "
+		source.sendSuccess(() -> Component.literal("[Sweeper Maid] " + key + " set to "
 				+ formatValueForDisplay(newValue) + " and saved."), true);
 		return 1;
 	}
