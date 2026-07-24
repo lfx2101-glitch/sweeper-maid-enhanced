@@ -124,32 +124,32 @@ public final class SMCommands {
 				.requires(stack -> stack.hasPermission(CONFIG_PERMISSION_LEVEL))
 				.then(Commands.literal("list")
 						.executes(SMCommands::configList))
-				.then(Commands.literal("get")
-						.then(Commands.argument("key", StringArgumentType.string())
-								.suggests(KEY_SUGGESTION_ALL)
-								.executes(ctx -> configGet(ctx.getSource(), StringArgumentType.getString(ctx, "key")))))
-				.then(Commands.literal("set")
-						.then(Commands.argument("key", StringArgumentType.string())
-								.suggests(KEY_SUGGESTION_NON_LIST)
-								.then(Commands.argument("value", StringArgumentType.greedyString())
+			.then(Commands.literal("get")
+					.then(Commands.argument("key", StringArgumentType.word())
+							.suggests(KEY_SUGGESTION_ALL)
+							.executes(ctx -> configGet(ctx.getSource(), StringArgumentType.getString(ctx, "key")))))
+			.then(Commands.literal("set")
+					.then(Commands.argument("key", StringArgumentType.word())
+							.suggests(KEY_SUGGESTION_NON_LIST)
+							.then(Commands.argument("value", StringArgumentType.greedyString())
 										.executes(ctx -> configSet(ctx.getSource(),
 												StringArgumentType.getString(ctx, "key"),
 												StringArgumentType.getString(ctx, "value"))))))
-				.then(Commands.literal("add")
-						.then(Commands.argument("key", StringArgumentType.string())
-								.suggests(KEY_SUGGESTION_LIST)
-								.then(Commands.argument("id", StringArgumentType.string())
-										.executes(ctx -> configAdd(ctx.getSource(),
-												StringArgumentType.getString(ctx, "key"),
-												StringArgumentType.getString(ctx, "id"))))))
-				.then(Commands.literal("remove")
-						.then(Commands.argument("key", StringArgumentType.string())
-								.suggests(KEY_SUGGESTION_LIST)
-								.then(Commands.argument("id", StringArgumentType.string())
-										.suggests(LIST_VALUE_SUGGESTION)
-										.executes(ctx -> configRemove(ctx.getSource(),
-												StringArgumentType.getString(ctx, "key"),
-												StringArgumentType.getString(ctx, "id")))))));
+			.then(Commands.literal("add")
+					.then(Commands.argument("key", StringArgumentType.word())
+							.suggests(KEY_SUGGESTION_LIST)
+							.then(Commands.argument("id", StringArgumentType.greedyString())
+									.executes(ctx -> configAdd(ctx.getSource(),
+											StringArgumentType.getString(ctx, "key"),
+											StringArgumentType.getString(ctx, "id"))))))
+			.then(Commands.literal("remove")
+					.then(Commands.argument("key", StringArgumentType.word())
+							.suggests(KEY_SUGGESTION_LIST)
+							.then(Commands.argument("id", StringArgumentType.greedyString())
+									.suggests(LIST_VALUE_SUGGESTION)
+									.executes(ctx -> configRemove(ctx.getSource(),
+											StringArgumentType.getString(ctx, "key"),
+											StringArgumentType.getString(ctx, "id")))))));
 
 		return root;
 	}
