@@ -26,7 +26,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameRules;
+
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec2;
@@ -40,6 +40,8 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -56,7 +58,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *     <li>支持清理额外的实体类型（如箭矢）</li>
  *     <li>提供倒计时提示和清理结果反馈</li>
  *     <li>支持物品黑名单和白名单配置</li>
- *     <li>检测并警告物品过载的区块</li>
+ *     <li>检测并清理掉落物品过载的区块，坐标可点击传送到对应区块</li>
  * </ul>
  * </p>
  *
@@ -84,13 +86,64 @@ public class SweeperMaid {
 	public static Runnable clean = () -> {};
 
 	/**
+	 * 计时器 clamp 回调，由 SMCommonConfig.setAndSave 在热改间隔后调用喵~
+	 * 在 SweeperMaid 构造时被赋值为 this::clampTimers。
+	 */
+	public static Runnable clampTimers = () -> {};
+
+	/**
 	 * 构造方法：注册配置和事件监听器喵~
 	 */
 	public SweeperMaid() {
 		ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, SMCommonConfig.getConfig());
 		MinecraftForge.EVENT_BUS.register(this);
+		FMLJavaModLoadingContext.get().getModEventBus().addListener(this::onConfigReloading);
 
 		clean = () -> this.sweepTickRemain = 0;
+		clampTimers = this::clampTimers;
+		SMCommonConfig.intervalClampHook = this::clampTimers;
+	}
+
+	/**
+	 * 配置文件热重载事件喵~
+	 * <p>
+	 * 当玩家直接编辑 toml 文件被 Forge 文件监听器检出后触发。
+	 * 按"取 min(新间隔, 当前剩余)"策略缩短计时器，使新的间隔值尽快生效。
+	 * </p>
+	 *
+	 * @param event 配置重载事件喵~
+	 */
+	public void onConfigReloading(ModConfigEvent.Reloading event) {
+		if (event.getConfig().getModId().equals(MODID)) {
+			clampTimers();
+		}
+	}
+
+	/**
+	 * 把当前倒计时缩短到不超过最新配置间隔——永不延长当前剩余喵~
+	 * <p>
+	 * 用于热改间隔后的快速响应：
+	 * <ul>
+	 *     <li>若新间隔 < 当前剩余 → 直接置为新间隔；</li>
+	 *     <li>若新间隔 ≥ 当前剩余 → 保持不变，下个周期自然按新间隔重设。</li>
+	 * </ul>
+	 * </p>
+	 */
+	public void clampTimers() {
+		int newSweepSec = SMCommonConfig.ITEM_SWEEP_INTERVAL.get();
+		if (newSweepSec > 0) {
+			int newSweepTicks = newSweepSec * SharedConstants.TICKS_PER_SECOND;
+			if (this.sweepTickRemain > newSweepTicks) {
+				this.sweepTickRemain = newSweepTicks;
+			}
+		}
+		int newCheckSec = SMCommonConfig.CHUNK_OVERLOAD_CHECK_INTERVAL.get();
+		if (newCheckSec > 0) {
+			int newCheckTicks = newCheckSec * SharedConstants.TICKS_PER_SECOND;
+			if (this.overloadCheckTickRemain > newCheckTicks) {
+				this.overloadCheckTickRemain = newCheckTicks;
+			}
+		}
 	}
 
 	/**
@@ -199,25 +252,6 @@ public class SweeperMaid {
 	}
 
 	/**
-	 * 向管理员广播消息喵~
-	 * <p>
-	 * 仅当服务器启用命令反馈时，向所有在线管理员发送系统消息喵~
-	 * </p>
-	 *
-	 * @param server 服务器实例喵~
-	 * @param message 要发送的消息组件喵~
-	 */
-	private static void broadcastToAdmins(MinecraftServer server, Component message) {
-		if (server.getGameRules().getBoolean(GameRules.RULE_SENDCOMMANDFEEDBACK)) {
-			for (ServerPlayer serverplayer : server.getPlayerList().getPlayers()) {
-				if (server.getPlayerList().isOp(serverplayer.getGameProfile())) {
-					serverplayer.sendSystemMessage(message);
-				}
-			}
-		}
-	}
-
-	/**
 	 * 准备并发送倒计时消息给所有玩家喵~
 	 * <p>
 	 * 更新清理倒计时，并在特定时间点（60/30/15 秒和 10 秒内）向玩家发送 ActionBar 消息喵~
@@ -263,7 +297,6 @@ public class SweeperMaid {
 	 * <p>
 	 * 扫描所有维度的实体，清理掉落物品和额外实体类型，并将物品存入垃圾箱喵~
 	 * 清理完成后向玩家发送统计信息和垃圾箱访问提示喵~
-	 * 检测并警告物品过载的区块喵~
 	 * </p>
 	 *
 	 * @param server 服务器实例喵~
@@ -274,14 +307,13 @@ public class SweeperMaid {
 		AtomicInteger droppedItems = new AtomicInteger();
 		AtomicInteger extraEntities = new AtomicInteger();
 		AtomicInteger blacklistedItems = new AtomicInteger();
-		Map<LevelChunk, Map<String, Integer>> chunkItemCounts = Maps.newIdentityHashMap();
 
 		server.getAllLevels().forEach(serverLevel -> {
 			Iterable<Entity> entities = serverLevel.getAllEntities();
 			List<Entity> killedEntities = Lists.newArrayList();
 
 			for (Entity entity : entities) {
-				checkAndCollectEntity(server, serverLevel, entity, killedEntities, blacklistedItems, instance, droppedItems, chunkItemCounts, extraEntities);
+				checkAndCollectEntity(server, serverLevel, entity, killedEntities, blacklistedItems, instance, droppedItems, extraEntities);
 			}
 
 			killedEntities.forEach(Entity::discard);
@@ -331,23 +363,6 @@ public class SweeperMaid {
 			player.sendSystemMessage(message);
 		});
 
-		// Send overload message to players
-		int itemOverloadThreshold = SMCommonConfig.ITEM_OVERLOAD_THRESHOLD.get();
-		chunkItemCounts.forEach((chunk, itemCounts) -> itemCounts.forEach((itemKey, count) -> {
-			if (count > itemOverloadThreshold) {
-				BlockPos chunkPos = chunk.getPos().getWorldPosition();
-				String overloadMessageText = SMCommonConfig.OVERLOAD_MESSAGE.get()
-						.replace("$1", String.valueOf(chunkPos.getX()))
-						.replace("$2", String.valueOf(chunkPos.getZ()))
-						.replace("$3", String.valueOf(count))
-						.replace("$4", itemKey);
-
-				MutableComponent overloadMessage = Component.literal(overloadMessageText).withStyle(ChatFormatting.BLUE);
-
-				broadcastToAdmins(server, overloadMessage);
-			}
-		}));
-
 		instance.setDirty();
 	}
 
@@ -395,19 +410,39 @@ public class SweeperMaid {
 					return;
 				}
 				// Send chat message with click-to-teleport coordinates (RUN_COMMAND).
-				// We emit /sweepermaid tp <chunkX> <chunkZ> which all players may click;
-				// the command itself enforces permission level PERMISSION_LEVEL_TP.
-				String teleportCommand = "/sweepermaid tp " + chunkPos.getX() + " " + chunkPos.getZ();
-				String text = SMCommonConfig.CHUNK_OVERLOAD_MESSAGE.get()
-						.replace("$1", String.valueOf(chunkPos.getX()))
-						.replace("$2", String.valueOf(chunkPos.getZ()))
-						.replace("$3", String.valueOf(cleaned));
-				MutableComponent message = Component.literal(text).withStyle(ChatFormatting.GOLD);
-				// Append an explicit clickable "[tp]" hint so the click target is discoverable.
-				MutableComponent tpLink = Component.literal(" [tp]")
-						.withStyle(style -> style.withColor(ChatFormatting.AQUA)
-								.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, teleportCommand)));
-				message.append(tpLink);
+				// The (x, z) coordinate fragment inside CHUNK_OVERLOAD_MESSAGE is
+				// the clickable element itself — splitting the template by $1/$2
+				// lets us bind the click event to the literal coordinate text.
+				int cx = chunkPos.getX();
+				int cz = chunkPos.getZ();
+				String teleportCommand = "/sweepermaid tp " + cx + " " + cz;
+				ClickEvent click = new ClickEvent(ClickEvent.Action.RUN_COMMAND, teleportCommand);
+
+				String template = SMCommonConfig.CHUNK_OVERLOAD_MESSAGE.get();
+				MutableComponent message = Component.empty();
+				int idx1 = template.indexOf("$1");
+				int idx2 = template.indexOf("$2");
+				if (idx1 < 0 || idx2 < 0) {
+					// Template missing $1 or $2 — fall back to plain flat text (no click).
+					String flat = template.replace("$3", String.valueOf(cleaned));
+					message.append(Component.literal(flat).withStyle(ChatFormatting.GOLD));
+				} else {
+					// Order $1 then $2 in the template is assumed; swap if user reversed them.
+					int a = Math.min(idx1, idx2);
+					int b = Math.max(idx1, idx2);
+					String idFirst = (a == idx1) ? String.valueOf(cx) : String.valueOf(cz);
+					String idSecond = (b == idx2) ? String.valueOf(cz) : String.valueOf(cx);
+
+					String head = template.substring(0, a);
+					String mid = template.substring(a + 2, b);
+					String tail = template.substring(b + 2).replace("$3", String.valueOf(cleaned));
+
+					message.append(Component.literal(head).withStyle(ChatFormatting.GOLD));
+					message.append(Component.literal(idFirst).withStyle(s -> s.withColor(ChatFormatting.AQUA).withClickEvent(click)));
+					message.append(Component.literal(mid).withStyle(ChatFormatting.GOLD));
+					message.append(Component.literal(idSecond).withStyle(s -> s.withColor(ChatFormatting.AQUA).withClickEvent(click)));
+					message.append(Component.literal(tail).withStyle(ChatFormatting.GOLD));
+				}
 				server.getPlayerList().getPlayers().forEach(p -> p.sendSystemMessage(message));
 			});
 		}
@@ -457,7 +492,7 @@ public class SweeperMaid {
 		return dropped;
 	}
 
-	private static void checkAndCollectEntity(MinecraftServer server, ServerLevel serverLevel, @Nullable Entity entity, List<Entity> killedEntities, AtomicInteger blacklistedItems, SMSavedData instance, AtomicInteger droppedItems, Map<LevelChunk, Map<String, Integer>> chunkItemCounts, AtomicInteger extraEntities) {
+	private static void checkAndCollectEntity(MinecraftServer server, ServerLevel serverLevel, @Nullable Entity entity, List<Entity> killedEntities, AtomicInteger blacklistedItems, SMSavedData instance, AtomicInteger droppedItems, AtomicInteger extraEntities) {
 		if (entity instanceof ItemEntity itemEntity) {
 			ItemStack itemStack = itemEntity.getItem();
 			ResourceLocation itemKey = server.registryAccess().registryOrThrow(Registries.ITEM).getKey(itemStack.getItem());
@@ -474,11 +509,6 @@ public class SweeperMaid {
 						instance.addItemToDustbin(itemStack);
 						droppedItems.addAndGet(itemStack.getCount());
 						killedEntities.add(itemEntity);
-
-						LevelChunk chunk = serverLevel.getChunkAt(entity.blockPosition());
-						chunkItemCounts.computeIfAbsent(chunk, k -> Maps.newHashMap());
-						Map<String, Integer> itemCounts = chunkItemCounts.get(chunk);
-						itemCounts.put(item, itemCounts.getOrDefault(item, 0) + itemStack.getCount());
 					}
 				}
 			}

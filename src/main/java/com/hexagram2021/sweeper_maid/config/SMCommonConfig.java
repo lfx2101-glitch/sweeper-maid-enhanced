@@ -17,7 +17,6 @@ import java.util.Map;
  *     <li>额外实体类型喵~</li>
  *     <li>消息模板和提示语喵~</li>
  *     <li>垃圾箱数量和权限等级喵~</li>
- *     <li>物品过载阈值和警告消息喵~</li>
  *     <li>独立的区块过载检测和点击传送喵~</li>
  * </ul>
  * </p>
@@ -39,14 +38,6 @@ public final class SMCommonConfig {
 	 * 物品清理间隔（秒），0 表示禁用自动清理喵~
 	 */
 	public static final ForgeConfigSpec.IntValue ITEM_SWEEP_INTERVAL;
-	/**
-	 * 物品过载阈值，超过此数量的区块将发送警告喵~
-	 */
-	public static final ForgeConfigSpec.IntValue ITEM_OVERLOAD_THRESHOLD;
-	/**
-	 * 物品过载警告消息模板喵~
-	 */
-	public static final ForgeConfigSpec.ConfigValue<String> OVERLOAD_MESSAGE;
 	/**
 	 * 需要清理的额外实体类型列表喵~
 	 */
@@ -118,12 +109,6 @@ public final class SMCommonConfig {
 		ITEM_SWEEP_INTERVAL = BUILDER.comment("If 0, disable item sweeping. If > 0, cool down (in seconds) between two item sweeping.")
 				.defineInRange("ITEM_SWEEP_INTERVAL", 600, 0, 360000);
 
-		ITEM_OVERLOAD_THRESHOLD = BUILDER.comment("Item overload in a chunk. If exceeded, a warning message will be sent.")
-				.defineInRange("ITEM_OVERLOAD_THRESHOLD", 640, 1, 6400000);
-
-		OVERLOAD_MESSAGE = BUILDER.comment("Message to be sent when item overload threshold is exceeded. \"$1\" stands for chunk X position, \"$2\" stands for chunk Z position, and \"$3\" stands for item count.")
-				.define("OVERLOAD_MESSAGE", "[Sweeper Maid]: The number of dropped items in the region ($1, $2) is too large, with a total of $3 items!");
-
 		EXTRA_ENTITY_TYPES = BUILDER.comment("Other entities of types will be killed when cleaning, e.g. arrows. You can also kill mobs or even players by setting this.")
 				.defineListAllowEmpty("EXTRA_ENTITY_TYPES", List.of(
 						new ResourceLocation("arrow").toString(), new ResourceLocation("spectral_arrow").toString(), new ResourceLocation("oceanworld", "drip_ice").toString()
@@ -183,7 +168,6 @@ public final class SMCommonConfig {
 	private static final Map<String, ForgeConfigSpec.ConfigValue<?>> EDITABLE = new LinkedHashMap<>();
 	static {
 		EDITABLE.put("ITEM_SWEEP_INTERVAL", ITEM_SWEEP_INTERVAL);
-		EDITABLE.put("ITEM_OVERLOAD_THRESHOLD", ITEM_OVERLOAD_THRESHOLD);
 		EDITABLE.put("EXTRA_ENTITY_TYPES", EXTRA_ENTITY_TYPES);
 		EDITABLE.put("ITEM_WHITELIST", ITEM_WHITELIST);
 		EDITABLE.put("ITEM_BLACKLIST", ITEM_BLACKLIST);
@@ -206,10 +190,10 @@ public final class SMCommonConfig {
 	}
 
 	/**
-	 * 热应用配置变更并落盘喵~
+	 * 写入值并刷新缓存，随后调用 {@link ForgeConfigSpec#save()} 持久化到磁盘喵~
 	 * <p>
-	 * 调用 {@link ForgeConfigSpec.ConfigValue#set(Object)} 写入值并刷新缓存，
-	 * 随后调用 {@link ForgeConfigSpec#save()} 持久化到磁盘。
+	 * 若修改的是间隔型配置（如 {@code ITEM_SWEEP_INTERVAL} / {@code CHUNK_OVERLOAD_CHECK_INTERVAL}），
+	 * 会再调用 {@link #intervalClampHook}（如已注入）以让运行中的计时器按"取 min"策略尽快响应当前值。
 	 * </p>
 	 *
 	 * @param key   配置键（必须在 {@link #getEditableConfig()} 中）
@@ -228,6 +212,15 @@ public final class SMCommonConfig {
 			return false;
 		}
 		SPEC.save();
+		if (intervalClampHook != null) {
+			intervalClampHook.run();
+		}
 		return true;
 	}
+
+	/**
+	 * 间隔型配置热改后的计时器 clamp 钩子喵~
+	 * <p>由 SweeperMaid 构造时注入，使 {@link #setAndSave} 能立即缩短正在运行的倒计时。</p>
+	 */
+	public static Runnable intervalClampHook;
 }
