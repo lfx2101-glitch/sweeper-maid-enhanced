@@ -57,41 +57,42 @@ public final class SMCommands {
 	 * @return 命令构建器喵~
 	 */
 	public static LiteralArgumentBuilder<CommandSourceStack> register() {
-		return Commands.literal("sweepermaid").then(
-				Commands.literal("dustbin").requires(stack -> stack.hasPermission(SMCommonConfig.PERMISSION_LEVEL_DUSTBIN.get()))
-						.executes(context -> dustbin(context.getSource().getPlayer(), 0)) // default the first dustbin
-						.then(
-								Commands.argument("index", IntegerArgumentType.integer(0))
-										.executes(context -> dustbin(context.getSource().getPlayer(), IntegerArgumentType.getInteger(context, "index")))
-						)
-		).then(
-				Commands.literal("clean").requires(stack -> stack.hasPermission(SMCommonConfig.PERMISSION_LEVEL_CLEAN.get()))
-						.executes(context -> clean())
-		).then(
-				Commands.literal("tp")
-						.requires(stack -> stack.hasPermission(SMCommonConfig.PERMISSION_LEVEL_TP.get()))
-						.then(Commands.argument("x", IntegerArgumentType.integer())
-								.then(Commands.argument("z", IntegerArgumentType.integer())
-										.executes(context -> teleport(context.getSource().getPlayer(),
-												IntegerArgumentType.getInteger(context, "x"),
-												IntegerArgumentType.getInteger(context, "z")))
-								))
-		).then(
-				Commands.literal("config")
-						.requires(stack -> stack.hasPermission(CONFIG_PERMISSION_LEVEL))
-						.then(Commands.literal("list")
-								.executes(SMCommands::configList))
-						.then(Commands.literal("get")
-								.then(Commands.argument("key", StringArgumentType.string())
-										.executes(ctx -> configGet(ctx.getSource(),
-												StringArgumentType.getString(ctx, "key")))))
-						.then(Commands.literal("set")
-								.then(Commands.argument("key", StringArgumentType.string())
-										.then(Commands.argument("value", StringArgumentType.greedyString())
-												.executes(ctx -> configSet(ctx.getSource(),
-														StringArgumentType.getString(ctx, "key"),
-														StringArgumentType.getString(ctx, "value")))))
-		);
+		LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("sweepermaid");
+
+		root.then(Commands.literal("dustbin")
+				.requires(stack -> stack.hasPermission(SMCommonConfig.PERMISSION_LEVEL_DUSTBIN.get()))
+				.executes(context -> dustbin(context.getSource().getPlayer(), 0))
+				.then(Commands.argument("index", IntegerArgumentType.integer(0))
+						.executes(context -> dustbin(context.getSource().getPlayer(),
+								IntegerArgumentType.getInteger(context, "index")))));
+
+		root.then(Commands.literal("clean")
+				.requires(stack -> stack.hasPermission(SMCommonConfig.PERMISSION_LEVEL_CLEAN.get()))
+				.executes(context -> clean()));
+
+		root.then(Commands.literal("tp")
+				.requires(stack -> stack.hasPermission(SMCommonConfig.PERMISSION_LEVEL_TP.get()))
+				.then(Commands.argument("x", IntegerArgumentType.integer())
+						.then(Commands.argument("z", IntegerArgumentType.integer())
+								.executes(context -> teleport(context.getSource().getPlayer(),
+										IntegerArgumentType.getInteger(context, "x"),
+										IntegerArgumentType.getInteger(context, "z"))))));
+
+		root.then(Commands.literal("config")
+				.requires(stack -> stack.hasPermission(CONFIG_PERMISSION_LEVEL))
+				.then(Commands.literal("list")
+						.executes(SMCommands::configList))
+				.then(Commands.literal("get")
+						.then(Commands.argument("key", StringArgumentType.string())
+								.executes(ctx -> configGet(ctx.getSource(), StringArgumentType.getString(ctx, "key")))))
+				.then(Commands.literal("set")
+						.then(Commands.argument("key", StringArgumentType.string())
+								.then(Commands.argument("value", StringArgumentType.greedyString())
+										.executes(ctx -> configSet(ctx.getSource(),
+												StringArgumentType.getString(ctx, "key"),
+												StringArgumentType.getString(ctx, "value")))))));
+
+		return root;
 	}
 
 	/**
