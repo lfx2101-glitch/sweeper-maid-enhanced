@@ -3,11 +3,6 @@
     #If 0, disable item sweeping. If > 0, cool down (in seconds) between two item sweeping.
     #Range: 0 ~ 360000
     ITEM_SWEEP_INTERVAL = 900
-    #Item overload in a chunk. If exceeded, a warning message will be sent during the scheduled sweep.
-    #Range: 1 ~ 6400000
-    ITEM_OVERLOAD_THRESHOLD = 640
-    #Message to be sent when item overload threshold is exceeded (scheduled-sweep report). "$1" = chunk X, "$2" = chunk Z, "$3" = item count, "$4" = item key. File-only (not editable via command).
-    OVERLOAD_MESSAGE = "【清洁女仆】：区域($1, $2)的掉落物过多，共$3个！"
     #Other entities of types will be killed when cleaning, e.g. arrows. You can also kill mobs or even players by setting this. Comma-separated ResourceLocations.
     EXTRA_ENTITY_TYPES = ["minecraft:arrow", "minecraft:spectral_arrow", "oceanworld:drip_ice"]
     #Items in this list will never be cleaned. Comma-separated ResourceLocations.
@@ -41,7 +36,7 @@
     #Dropped item entity count in a single chunk before triggering an independent cleanup of that chunk.
     #Range: 1 ~ 6400000
     CHUNK_OVERLOAD_ENTITY_THRESHOLD = 200
-    #Chat message sent when a chunk overload is independently detected. "$1" = chunk X, "$2" = chunk Z, "$3" = dropped items cleaned. File-only.
+    #Chat message sent when a chunk overload is independently detected. "$1" = chunk X, "$2" = chunk Z, "$3" = dropped items cleaned. The "$1" and "$2" coordinate fragments will carry a click-to-teleport event. File-only.
     CHUNK_OVERLOAD_MESSAGE = "【清洁女仆】：区块($1, $2)物品过载，已清理§6§l$3个§r掉落物。"
     #Permission level of a player to use the click-to-teleport in chunk overload message.
     #Range: 0 ~ 4

@@ -31,19 +31,17 @@ Fork of [Viola-Siemens/Sweeper-Maid](https://github.com/Viola-Siemens/Sweeper-Ma
 
 ### Config keys editable via command
 
-- **Integer keys** (via `set`): `ITEM_SWEEP_INTERVAL`, `ITEM_OVERLOAD_THRESHOLD`, `DUSTBIN_COUNT`, `PERMISSION_LEVEL_DUSTBIN`, `PERMISSION_LEVEL_CLEAN`, `CHUNK_OVERLOAD_CHECK_INTERVAL`, `CHUNK_OVERLOAD_ENTITY_THRESHOLD`, `PERMISSION_LEVEL_TP`.
+- **Integer keys** (via `set`): `ITEM_SWEEP_INTERVAL`, `DUSTBIN_COUNT`, `PERMISSION_LEVEL_DUSTBIN`, `PERMISSION_LEVEL_CLEAN`, `CHUNK_OVERLOAD_CHECK_INTERVAL`, `CHUNK_OVERLOAD_ENTITY_THRESHOLD`, `PERMISSION_LEVEL_TP`.
 - **String key** (via `set`): `DUSTBIN_NAME`.
 - **List keys** (via `add` / `remove`): `EXTRA_ENTITY_TYPES`, `ITEM_WHITELIST`, `ITEM_BLACKLIST`.
 
-Message templates (`MESSAGE_*`, `OVERLOAD_MESSAGE`, `CHAT_MESSAGE_AFTER_SWEEP`, `CHUNK_OVERLOAD_MESSAGE`, etc.) are **file-only** — edit `config/sweeper_maid-common.toml` directly and Forge will hot-reload them.
+Message templates (`MESSAGE_*`, `CHAT_MESSAGE_AFTER_SWEEP`, `CHUNK_OVERLOAD_MESSAGE`, etc.) are **file-only** — edit `config/sweeper_maid-common.toml` directly and Forge will hot-reload them. Interval configs (`ITEM_SWEEP_INTERVAL`, `CHUNK_OVERLOAD_CHECK_INTERVAL`) hot-reload with a "min(newInterval, currentRemaining)" clamp so a smaller new value bites immediately.
 
 ### Config overview
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `ITEM_SWEEP_INTERVAL` | int | `600` | Seconds between scheduled sweeps. 0 disables the scheduled sweep. |
-| `ITEM_OVERLOAD_THRESHOLD` | int | `640` | Per-chunk dropped-item count that triggers a warning in the scheduled sweep's report. |
-| `OVERLOAD_MESSAGE` | string | (text) | Warning text for the scheduled sweep's overload report. `$1=x $2=z $3=count $4=item`. File-only. |
 | `EXTRA_ENTITY_TYPES` | list | `["minecraft:arrow","minecraft:spectral_arrow"]` | Entity types also killed during sweeps. |
 | `ITEM_WHITELIST` | list | `["minecraft:nether_star","minecraft:heavy_core"]` | Items never cleaned. |
 | `ITEM_BLACKLIST` | list | `["minecraft:cobblestone","minecraft:sand"]` | Items cleaned but NOT stored in dustbin. |
@@ -53,7 +51,7 @@ Message templates (`MESSAGE_*`, `OVERLOAD_MESSAGE`, `CHAT_MESSAGE_AFTER_SWEEP`, 
 | `PERMISSION_LEVEL_CLEAN` | int | `2` | Op level required to `/sweepermaid clean`. |
 | `CHUNK_OVERLOAD_CHECK_INTERVAL` | int | `30` | Seconds between independent chunk-overload scans. 0 disables. |
 | `CHUNK_OVERLOAD_ENTITY_THRESHOLD` | int | `200` | Dropped-item entities in one chunk that triggers an independent cleanup of that chunk. |
-| `CHUNK_OVERLOAD_MESSAGE` | string | (text) | Chat message after an independent chunk-overload cleanup. `$1=x $2=z $3=count`. File-only. |
+| `CHUNK_OVERLOAD_MESSAGE` | string | (text) | Chat message after an independent chunk-overload cleanup. `$1=x $2=z $3=count`. The `$1` and `$2` fragments are made clickable (run `/sweepermaid tp`). File-only. |
 | `PERMISSION_LEVEL_TP` | int | `2` | Op level required to use `/sweepermaid tp` (and thus the clickable teleport). |
 | `MESSAGE_BEFORE_SWEEP_15_30_60` | string | (text) | ActionBar text at 60/30/15s before a scheduled sweep. `$1=seconds`. File-only. |
 | `MESSAGE_BEFORE_SWEEP_1_10` | string | (text) | ActionBar text at 1-10s before a scheduled sweep. `$1=seconds`. File-only. |
@@ -100,19 +98,17 @@ The built jar will be in `build/libs/`.
 
 ### 可通过命令修改的配置键
 
-- **整型键**（通过 `set`）：`ITEM_SWEEP_INTERVAL`、`ITEM_OVERLOAD_THRESHOLD`、`DUSTBIN_COUNT`、`PERMISSION_LEVEL_DUSTBIN`、`PERMISSION_LEVEL_CLEAN`、`CHUNK_OVERLOAD_CHECK_INTERVAL`、`CHUNK_OVERLOAD_ENTITY_THRESHOLD`、`PERMISSION_LEVEL_TP`。
+- **整型键**（通过 `set`）：`ITEM_SWEEP_INTERVAL`、`DUSTBIN_COUNT`、`PERMISSION_LEVEL_DUSTBIN`、`PERMISSION_LEVEL_CLEAN`、`CHUNK_OVERLOAD_CHECK_INTERVAL`、`CHUNK_OVERLOAD_ENTITY_THRESHOLD`、`PERMISSION_LEVEL_TP`。
 - **字符串键**（通过 `set`）：`DUSTBIN_NAME`。
 - **列表键**（通过 `add` / `remove`）：`EXTRA_ENTITY_TYPES`、`ITEM_WHITELIST`、`ITEM_BLACKLIST`。
 
-消息模板（`MESSAGE_*`、`OVERLOAD_MESSAGE`、`CHAT_MESSAGE_AFTER_SWEEP`、`CHUNK_OVERLOAD_MESSAGE` 等）**仅能通过文件修改**——直接编辑 `config/sweeper_maid-common.toml`，Forge 会自动热加载。
+消息模板（`MESSAGE_*`、`CHAT_MESSAGE_AFTER_SWEEP`、`CHUNK_OVERLOAD_MESSAGE` 等）**仅能通过文件修改**——直接编辑 `config/sweeper_maid-common.toml`，Forge 会自动热加载。间隔型配置（`ITEM_SWEEP_INTERVAL`、`CHUNK_OVERLOAD_CHECK_INTERVAL`）热加载时按"取 min(新间隔, 当前剩余)"策略缩短计时器，新值立即生效。
 
 ### 配置总览
 
 | 键 | 类型 | 默认 | 含义 |
 |---|---|---|---|
 | `ITEM_SWEEP_INTERVAL` | int | `600` | 定时清扫间隔（秒）。0 = 禁用定时清扫。 |
-| `ITEM_OVERLOAD_THRESHOLD` | int | `640` | 单区块掉落物数量阈值。定时清扫报告中会对此超过项报警。 |
-| `OVERLOAD_MESSAGE` | string | (文本) | 定时清扫的过载警告文本。`$1=x $2=z $3=count $4=item`。仅文件改。 |
 | `EXTRA_ENTITY_TYPES` | list | `["minecraft:arrow","minecraft:spectral_arrow"]` | 清扫时也会被清除的实体类型。 |
 | `ITEM_WHITELIST` | list | `["minecraft:nether_star","minecraft:heavy_core"]` | 永远不会被清除的物品。 |
 | `ITEM_BLACKLIST` | list | `["minecraft:cobblestone","minecraft:sand"]` | 会被清除但不存入垃圾箱的物品。 |
@@ -122,7 +118,7 @@ The built jar will be in `build/libs/`.
 | `PERMISSION_LEVEL_CLEAN` | int | `2` | 执行 `/sweepermaid clean` 所需权限等级。 |
 | `CHUNK_OVERLOAD_CHECK_INTERVAL` | int | `30` | 独立区块过载检查间隔（秒）。0 = 禁用。 |
 | `CHUNK_OVERLOAD_ENTITY_THRESHOLD` | int | `200` | 单区块掉落物实体阈值，超过则独立清理该区块。 |
-| `CHUNK_OVERLOAD_MESSAGE` | string | (文本) | 区块过载独立清理后的聊天消息。`$1=x $2=z $3=count`。仅文件改。 |
+| `CHUNK_OVERLOAD_MESSAGE` | string | (文本) | 区块过载独立清理后的聊天消息。`$1=x $2=z $3=count`。模板中的 `$1` / `$2` 坐标段会被设为可点击（执行 `/sweepermaid tp`）。仅文件改。 |
 | `PERMISSION_LEVEL_TP` | int | `2` | 使用 `/sweepermaid tp`（即点击传送）所需权限等级。 |
 | `MESSAGE_BEFORE_SWEEP_15_30_60` | string | (文本) | 定时清扫前 60/30/15 秒的 ActionBar 文本。`$1=seconds`。仅文件改。 |
 | `MESSAGE_BEFORE_SWEEP_1_10` | string | (文本) | 定时清扫前 1-10 秒的 ActionBar 文本。`$1=seconds`。仅文件改。 |
