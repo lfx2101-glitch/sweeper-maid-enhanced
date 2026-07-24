@@ -16,6 +16,7 @@ import java.util.List;
  *     <li>消息模板和提示语喵~</li>
  *     <li>垃圾箱数量和权限等级喵~</li>
  *     <li>物品过载阈值和警告消息喵~</li>
+ *     <li>独立的区块过载检测和点击传送喵~</li>
  * </ul>
  * </p>
  *
@@ -92,6 +93,23 @@ public final class SMCommonConfig {
 	 * 立即清理所需的权限等级喵~
 	 */
 	public static final ForgeConfigSpec.IntValue PERMISSION_LEVEL_CLEAN;
+	/**
+	 * 区块过载独立检查间隔（秒），0 表示禁用区块过载检测喵~
+	 */
+	public static final ForgeConfigSpec.IntValue CHUNK_OVERLOAD_CHECK_INTERVAL;
+	/**
+	 * 单区块掉落物品实体数量阈值，超过即触发该区块清理喵~
+	 */
+	public static final ForgeConfigSpec.IntValue CHUNK_OVERLOAD_ENTITY_THRESHOLD;
+	/**
+	 * 区块过载触发后发送的聊天消息模板喵~
+	 * <p>$1 = 区块 X 坐标，$2 = 区块 Z 坐标，$3 = 清理的物品实体数。坐标文字会带有点击传送事件。</p>
+	 */
+	public static final ForgeConfigSpec.ConfigValue<String> CHUNK_OVERLOAD_MESSAGE;
+	/**
+	 * 点击区块过载消息中坐标后执行传送所需的权限等级喵~
+	 */
+	public static final ForgeConfigSpec.IntValue PERMISSION_LEVEL_TP;
 
 	static {
 		BUILDER.push("sweeper_maid-common-config");
@@ -132,6 +150,13 @@ public final class SMCommonConfig {
 				.define("CHAT_MESSAGE_AFTER_SWEEP", "[Sweeper Maid]: Anything's missing? Let's checkout the dustbin:");
 		PERMISSION_LEVEL_DUSTBIN = BUILDER.comment("Permission level of a player to open the dustbin.").defineInRange("PERMISSION_LEVEL_DUSTBIN", 0, 0, 4);
 		PERMISSION_LEVEL_CLEAN = BUILDER.comment("Permission level of a player to clean immediately.").defineInRange("PERMISSION_LEVEL_CLEAN", 2, 0, 4);
+		CHUNK_OVERLOAD_CHECK_INTERVAL = BUILDER.comment("Independent chunk overload check interval (in seconds). If 0, disable independent chunk overload detection.")
+				.defineInRange("CHUNK_OVERLOAD_CHECK_INTERVAL", 30, 0, 360000);
+		CHUNK_OVERLOAD_ENTITY_THRESHOLD = BUILDER.comment("Dropped item entity count in a single chunk before triggering an independent cleanup of that chunk.")
+				.defineInRange("CHUNK_OVERLOAD_ENTITY_THRESHOLD", 200, 1, 6400000);
+		CHUNK_OVERLOAD_MESSAGE = BUILDER.comment("Chat message sent when a chunk overload is independently detected. \"$1\" stands for chunk X position, \"$2\" stands for chunk Z position, \"$3\" stands for the number of item entities cleaned. The coordinate text will have a click-to-teleport event.")
+				.define("CHUNK_OVERLOAD_MESSAGE", "[Sweeper Maid]: Chunk ($1, $2) overloaded, $3 dropped items cleaned.");
+		PERMISSION_LEVEL_TP = BUILDER.comment("Permission level of a player to use the click-to-teleport in chunk overload message.").defineInRange("PERMISSION_LEVEL_TP", 2, 0, 4);
 		BUILDER.pop();
 		SPEC = BUILDER.build();
 	}

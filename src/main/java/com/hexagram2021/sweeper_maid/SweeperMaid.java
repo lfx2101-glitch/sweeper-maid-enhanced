@@ -105,6 +105,10 @@ public class SweeperMaid {
 	 * 是否为首次刻 tick 喵~
 	 */
 	private boolean firstTick = true;
+	/**
+	 * 距离下次独立区块过载检查的剩余刻数喵~
+	 */
+	private int overloadCheckTickRemain = 0;
 
 	/**
 	 * 注册模组命令事件处理喵~
@@ -132,21 +136,33 @@ public class SweeperMaid {
 	@SubscribeEvent
 	public void onTick(TickEvent.ServerTickEvent event) {
 		MinecraftServer server = event.getServer();
-		if (SMCommonConfig.ITEM_SWEEP_INTERVAL.get() == 0) {
-			return;
-		}
-		if (event.phase == TickEvent.Phase.START) {
-			this.prepareAndSendCountdownMessage(server);
-		} else if (event.phase == TickEvent.Phase.END) {
+		if (event.phase == TickEvent.Phase.END) {
 			if (this.firstTick) {
 				this.firstTick = false;
 				this.toSweep = false;
+				this.overloadCheckTickRemain = 0;
 				SMSavedData.initialize();
 			} else if (this.toSweep) {
 				this.toSweep = false;
 				doSweeping(server);
 			}
+			// Independent chunk-overload check — runs on its own cadence,
+			// decoupled from ITEM_SWEEP_INTERVAL.
+			if (SMCommonConfig.CHUNK_OVERLOAD_CHECK_INTERVAL.get() > 0) {
+				if (this.overloadCheckTickRemain <= 0) {
+					this.overloadCheckTickRemain = SMCommonConfig.CHUNK_OVERLOAD_CHECK_INTERVAL.get() * SharedConstants.TICKS_PER_SECOND;
+					checkChunkOverload(server);
+				} else {
+					this.overloadCheckTickRemain -= 1;
+				}
+			}
+			return;
 		}
+		// START phase: countdown messages only when sweep is enabled.
+		if (SMCommonConfig.ITEM_SWEEP_INTERVAL.get() == 0) {
+			return;
+		}
+		this.prepareAndSendCountdownMessage(server);
 	}
 
 	/**
@@ -335,7 +351,113 @@ public class SweeperMaid {
 		instance.setDirty();
 	}
 
-	private static void checkAndCollectEntity(MinecraftServer server, ServerLevel serverLevel, @Nullable Entity entity, List<Entity> killedEntities, AtomicInteger blacklistedItems, SMSavedData instance, AtomicInteger droppedItems, Map<LevelChunk, Map<String, Integer>> chunkItemCounts, AtomicInteger extraEntities) {
+	/**
+	 * 独立检查区块过载并触发该区块的清理喵~
+	 * <p>
+	 * 与 {@link #doSweeping} 不同，此方法<b>不</b>受 {@code ITEM_SWEEP_INTERVAL} 控制，
+	 * 而是按 {@code CHUNK_OVERLOAD_CHECK_INTERVAL} 周期独立执行。
+	 * 对每个维度的所有加载区块，统计其中的 {@link ItemEntity} 数量，
+	 * 超过 {@code CHUNK_OVERLOAD_ENTITY_THRESHOLD} 阈值时：
+	 * </p>
+	 * <ol>
+	 *     <li>清理该单区块内的掉落物品（存入垃圾箱）与 {@code EXTRA_ENTITY_TYPES} 实体；</li>
+	 *     <li>向所有在线玩家发送聊天消息，坐标文字带 {@link ClickEvent.Action#RUN_COMMAND}
+	 *         事件，点击执行 {@code /sweepermaid tp <x> <z>} 传送过去。</li>
+	 * </ol>
+	 *
+	 * @param server 服务器实例喵~
+	 */
+	private static void checkChunkOverload(MinecraftServer server) {
+		SMSavedData instance = SMSavedData.getInstance();
+		int threshold = SMCommonConfig.CHUNK_OVERLOAD_ENTITY_THRESHOLD.get();
+		if (threshold <= 0) {
+			return;
+		}
+
+		for (ServerLevel serverLevel : server.getAllLevels()) {
+			// Iterate loaded chunks. getAllEntities is entity-wide; we need a per-chunk count,
+			// so we group ItemEntities by their hosting chunk.
+			Map<LevelChunk, List<ItemEntity>> byChunk = Maps.newIdentityHashMap();
+			for (Entity entity : serverLevel.getAllEntities()) {
+				if (entity instanceof ItemEntity itemEntity) {
+					LevelChunk chunk = serverLevel.getChunkAt(itemEntity.blockPosition());
+					byChunk.computeIfAbsent(chunk, c -> Lists.newArrayList()).add(itemEntity);
+				}
+			}
+
+			byChunk.forEach((chunk, items) -> {
+				if (items.size() < threshold) {
+					return;
+				}
+				BlockPos chunkPos = chunk.getPos().getWorldPosition();
+				int cleaned = cleanSingleChunk(server, serverLevel, chunk, instance);
+				if (cleaned <= 0) {
+					return;
+				}
+				// Send chat message with click-to-teleport coordinates (RUN_COMMAND).
+				// We emit /sweepermaid tp <chunkX> <chunkZ> which all players may click;
+				// the command itself enforces permission level PERMISSION_LEVEL_TP.
+				String teleportCommand = "/sweepermaid tp " + chunkPos.getX() + " " + chunkPos.getZ();
+				String text = SMCommonConfig.CHUNK_OVERLOAD_MESSAGE.get()
+						.replace("$1", String.valueOf(chunkPos.getX()))
+						.replace("$2", String.valueOf(chunkPos.getZ()))
+						.replace("$3", String.valueOf(cleaned));
+				MutableComponent message = Component.literal(text).withStyle(ChatFormatting.GOLD);
+				// Append an explicit clickable "[tp]" hint so the click target is discoverable.
+				MutableComponent tpLink = Component.literal(" [tp]")
+						.withStyle(style -> style.withColor(ChatFormatting.AQUA)
+								.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, teleportCommand)));
+				message.append(tpLink);
+				server.getPlayerList().getPlayers().forEach(p -> p.sendSystemMessage(message));
+			});
+		}
+		instance.setDirty();
+	}
+
+	/**
+	 * 清理单个区块内的掉落物品和额外实体喵~
+	 * <p>
+	 * 对指定区块应用与 {@link #doSweeping} 相同的黑白名单和垃圾箱策略，但仅作用于该区块。
+	 * 返回被清理（写入垃圾箱或计入黑名单）的掉落物品实体数量。
+	 * </p>
+	 *
+	 * @param server      服务器实例喵~
+	 * @param serverLevel 维度喵~
+	 * @param chunk       目标区块喵~
+	 * @param instance    存档实例喵~
+	 * @return 清理的掉落物品实体数量喵~
+	 */
+	private static int cleanSingleChunk(MinecraftServer server, ServerLevel serverLevel, LevelChunk chunk, SMSavedData instance) {
+		List<ItemEntity> toKill = Lists.newArrayList();
+		int dropped = 0;
+		for (Entity entity : serverLevel.getAllEntities()) {
+			if (!(entity instanceof ItemEntity itemEntity)) {
+				continue;
+			}
+			// Filter to entities whose chunk is the target chunk.
+			LevelChunk entChunk = serverLevel.getChunkAt(itemEntity.blockPosition());
+			if (entChunk != chunk) {
+				continue;
+			}
+			ItemStack itemStack = itemEntity.getItem();
+			ResourceLocation itemKey = server.registryAccess().registryOrThrow(Registries.ITEM).getKey(itemStack.getItem());
+			if (itemKey == null) {
+				continue;
+			}
+			String item = itemKey.toString();
+			if (SMCommonConfig.ITEM_BLACKLIST.get().contains(item)) {
+				toKill.add(itemEntity);
+			} else if (!SMCommonConfig.ITEM_WHITELIST.get().contains(item)) {
+				instance.addItemToDustbin(itemStack);
+				toKill.add(itemEntity);
+				dropped += 1;
+			}
+		}
+		toKill.forEach(Entity::discard);
+		return dropped;
+	}
+
+
 		if (entity instanceof ItemEntity itemEntity) {
 			ItemStack itemStack = itemEntity.getItem();
 			ResourceLocation itemKey = server.registryAccess().registryOrThrow(Registries.ITEM).getKey(itemStack.getItem());

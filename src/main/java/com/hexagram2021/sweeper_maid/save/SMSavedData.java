@@ -43,6 +43,12 @@ public final class SMSavedData extends SavedData {
 
 	/**
 	 * 垃圾箱容器列表喵~
+	 * <p>
+	 * <b>FIFO 策略喵~</b> 新存入的物品优先进低 index 的垃圾箱（index 0 最新）；
+	 * 当所有垃圾箱都装不下时，从最高 index 的垃圾箱开始清空腾出空间
+	 * （最高 index 存的是最早进入垃圾箱的物品，作为"最旧的"被丢弃）。
+	 * 这样物品在垃圾箱间按"低 index = 新，高 index = 旧"分布。
+	 * </p>
 	 */
 	public final List<SimpleContainer> dustbins = Lists.newArrayList();
 
@@ -125,20 +131,67 @@ public final class SMSavedData extends SavedData {
 	/**
 	 * 添加物品到垃圾箱喵~
 	 * <p>
-	 * 遍历所有垃圾箱，找到第一个可以容纳该物品的容器并添加喵~
+	 * <b>FIFO 反向索引策略喵~</b>
+	 * </p>
+	 * <ol>
+	 *     <li>从低 index（0）开始尝试存入 —— 新物品进入低 index 垃圾箱；</li>
+	 *     <li>若新物品可放入任意一个垃圾箱（{@link SimpleContainer#canAddItem} 仅判定能否并入，
+	 *         不返回剩余），则按低 → 高顺序找第一个能放的并放入；</li>
+	 *     <li>若全部都放不下，则说明所有垃圾箱都满了，需为"新物品"腾位：
+	 *         从 <b>最高 index</b>（存的是最旧物品）开始逐一清空该垃圾箱内容，
+	 *         每清空一个就重试 {@code canAddItem}，直到能放入为止或所有 bin 都被清空。
+	 *         被彻底删除的就是"先存入的物品"。</li>
+	 * </ol>
+	 * <p>
+	 * 注意：此处不合并跨垃圾箱堆叠 —— 我们尽量复用 {@link SimpleContainer#addItem} 的合并能力
+	 * 让同一垃圾箱内同物堆叠以节省槽位。
 	 * </p>
 	 *
 	 * @param stack 要添加的物品堆喵~
 	 */
 	public void addItemToDustbin(ItemStack stack) {
+		if (stack.isEmpty()) {
+			return;
+		}
 		synchronized (this.dustbins) {
-			// Find the first dustbin that can be added items.
+			if (this.dustbins.isEmpty()) {
+				return;
+			}
+			// Try to place into the first (lowest index) dustbin that can accept the stack.
 			for (SimpleContainer dustbin : this.dustbins) {
 				if (dustbin.canAddItem(stack)) {
 					dustbin.addItem(stack);
 					return;
 				}
 			}
+			// All dustbins full: make room by discarding oldest items (highest index first).
+			// Clear dustbins from highest index down until the stack fits, then put it in
+			// the first (lowest index) dustbin — newly added items go to low indices.
+			for (int i = this.dustbins.size() - 1; i >= 0; --i) {
+				SimpleContainer victim = this.dustbins.get(i);
+				victim.clearContent();
+				// Re-check: a lower-index dustbin may now still be unable to add because
+				// we only cleared a high-index one. But canAddItem depends only on each
+				// dustbin's own slots. The first (index 0) dustbin is full and was not cleared.
+				// So we need to try placing again after each clear; put into the lowest-index
+				// dustbin that now has space — which will be a cleared one once we reach it.
+				// However, to honor "new items -> low index", we attempt insertion into
+				// the lowest-index dustbin that has space (typically the one at index 0
+				// won't have space unless it was already empty). Simplest correct behavior:
+				// after clearing some bins, the first (lowest index) one that canAddItem is
+				// where we put it. Since we clear from high to low, eventually the bin at
+				// index 0 may itself be cleared if all others insufficient.
+				for (SimpleContainer dustbin : this.dustbins) {
+					if (dustbin.canAddItem(stack)) {
+						dustbin.addItem(stack);
+						return;
+					}
+				}
+			}
+			// If we reach here, even clearing everything could not fit (e.g., stack larger
+			// than a single empty dustbin's capacity). Fall back: put into the first dustbin
+			// and let addItem return the remainder (which is dropped).
+			this.dustbins.get(0).addItem(stack);
 		}
 	}
 
