@@ -4,13 +4,18 @@ import com.hexagram2021.sweeper_maid.SweeperMaid;
 import com.hexagram2021.sweeper_maid.config.SMCommonConfig;
 import com.hexagram2021.sweeper_maid.save.SMSavedData;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -18,6 +23,12 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
 
 import javax.annotation.Nullable;
+import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * 清洁女仆模组命令注册类喵~
@@ -26,12 +37,20 @@ import javax.annotation.Nullable;
  * <ul>
  *     <li>{@code /sweepermaid dustbin [index]} - 打开指定索引的垃圾箱界面喵~</li>
  *     <li>{@code /sweepermaid clean} - 立即执行清理操作喵~</li>
+ *     <li>{@code /sweepermaid tp <x> <z>} - 传送到区块中心顶部（用于区块过载消息中的点击事件）喵~</li>
+ *     <li>{@code /sweepermaid config list} - 列出所有可通过命令修改的配置键喵~</li>
+ *     <li>{@code /sweepermaid config get <key>} - 查询指定配置键的当前值喵~</li>
+ *     <li>{@code /sweepermaid config set <key> <value>} - 热修改并持久化配置（消息模板除外）喵~</li>
  * </ul>
  * </p>
  *
  * @author liudongyu
  */
 public final class SMCommands {
+	/**
+	 * 默认权限等级（config 命令）喵~ 与 server 命令反馈线一致，设为 2（op）。
+	 */
+	private static final int CONFIG_PERMISSION_LEVEL = 2;
 	/**
 	 * 注册清洁女仆命令喵~
 	 *
@@ -57,6 +76,21 @@ public final class SMCommands {
 												IntegerArgumentType.getInteger(context, "x"),
 												IntegerArgumentType.getInteger(context, "z")))
 								))
+		).then(
+				Commands.literal("config")
+						.requires(stack -> stack.hasPermission(CONFIG_PERMISSION_LEVEL))
+						.then(Commands.literal("list")
+								.executes(SMCommands::configList))
+						.then(Commands.literal("get")
+								.then(Commands.argument("key", StringArgumentType.string())
+										.executes(ctx -> configGet(ctx.getSource(),
+												StringArgumentType.getString(ctx, "key")))))
+						.then(Commands.literal("set")
+								.then(Commands.argument("key", StringArgumentType.string())
+										.then(Commands.argument("value", StringArgumentType.greedyString())
+												.executes(ctx -> configSet(ctx.getSource(),
+														StringArgumentType.getString(ctx, "key"),
+														StringArgumentType.getString(ctx, "value")))))
 		);
 	}
 
@@ -134,5 +168,117 @@ public final class SMCommands {
 	 * 私有构造方法，防止实例化喵~
 	 */
 	private SMCommands() {
+	}
+
+	// ==================== config 子命令实现 ====================
+
+	/**
+	 * 列出所有可修改的配置键喵~
+	 */
+	private static int configList(CommandContext<CommandSourceStack> ctx) {
+		Map<String, ForgeConfigSpec.ConfigValue<?>> editable = SMCommonConfig.getEditableConfig();
+		MutableComponent msg = Component.literal("[Sweeper Maid] Editable config keys:");
+		for (String key : editable.keySet()) {
+			msg.append("\n  - ").append(Component.literal(key));
+		}
+		msg.append("\n(message templates are file-only; use /sweepermaid config get <key> to view)");
+		ctx.getSource().sendSuccess(msg, false);
+		return 1;
+	}
+
+	/**
+	 * 查询指定配置键的当前值喵~
+	 */
+	private static int configGet(CommandSourceStack source, String key) {
+		Map<String, ForgeConfigSpec.ConfigValue<?>> editable = SMCommonConfig.getEditableConfig();
+		ForgeConfigSpec.ConfigValue<?> cv = editable.get(key);
+		if (cv == null) {
+			source.sendFailure(Component.literal("[Sweeper Maid] Unknown or non-editable key: " + key
+					+ " (message templates and unknown keys are not editable via command)"));
+			return 0;
+		}
+		Object value = cv.get();
+		source.sendSuccess(Component.literal("[Sweeper Maid] " + key + " = " + formatValueForDisplay(value)), false);
+		return 1;
+	}
+
+	/**
+	 * 热修改指定配置键并立即落盘喵~
+	 * <p>
+	 * 值解析规则：
+	 * <ul>
+	 *     <li>整型（{@link ForgeConfigSpec.IntValue}）：按 {@link Integer#parseInt(String)} 解析；</li>
+	 *     <li>字符串：原样写入；</li>
+	 *     <li>{@code List<String>}：以逗号分隔，每个元素按 {@link ResourceLocation#isValidResourceLocation(String)}
+	 *         校验（仅用于 EXTRA_ENTITY_TYPES / ITEM_WHITELIST / ITEM_BLACKLIST）。</li>
+	 * </ul>
+	 * </p>
+	 */
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	private static int configSet(CommandSourceStack source, String key, String valueText) {
+		Map<String, ForgeConfigSpec.ConfigValue<?>> editable = SMCommonConfig.getEditableConfig();
+		ForgeConfigSpec.ConfigValue<?> cv = editable.get(key);
+		if (cv == null) {
+			source.sendFailure(Component.literal("[Sweeper Maid] Unknown or non-editable key: " + key
+					+ " (message templates are file-only)"));
+			return 0;
+		}
+
+		Object newValue;
+		try {
+			if (cv instanceof ForgeConfigSpec.IntValue intValue) {
+				newValue = Integer.parseInt(valueText.trim());
+			} else if (cv == SMCommonConfig.EXTRA_ENTITY_TYPES
+					|| cv == SMCommonConfig.ITEM_WHITELIST
+					|| cv == SMCommonConfig.ITEM_BLACKLIST) {
+				newValue = parseStringList(valueText);
+			} else {
+				newValue = valueText;
+			}
+		} catch (NumberFormatException ex) {
+			source.sendFailure(Component.literal("[Sweeper Maid] Invalid integer value for " + key + ": " + valueText));
+			return 0;
+		} catch (IllegalArgumentException ex) {
+			source.sendFailure(Component.literal("[Sweeper Maid] " + ex.getMessage()));
+			return 0;
+		}
+
+		boolean ok = SMCommonConfig.setAndSave(key, newValue);
+		if (!ok) {
+			source.sendFailure(Component.literal("[Sweeper Maid] Failed to set " + key
+					+ " (type mismatch or save error)"));
+			return 0;
+		}
+		source.sendSuccess(Component.literal("[Sweeper Maid] " + key + " set to "
+				+ formatValueForDisplay(newValue) + " and saved."), true);
+		return 1;
+	}
+
+	/**
+	 * 解析逗号分隔的字符串列表，对每个元素做 ResourceLocation 合法性校验喵~
+	 */
+	private static List<String> parseStringList(String text) {
+		List<String> raw = Arrays.stream(text.split(","))
+				.map(String::trim)
+				.filter(s -> !s.isEmpty())
+				.collect(Collectors.toList());
+		List<String> validated = new ArrayList<>(raw.size());
+		for (String s : raw) {
+			if (!ResourceLocation.isValidResourceLocation(s)) {
+				throw new IllegalArgumentException("Invalid ResourceLocation in list: " + s);
+			}
+			validated.add(s);
+		}
+		return validated;
+	}
+
+	/**
+	 * 把配置值格式化为展示文本喵~
+	 */
+	private static String formatValueForDisplay(Object value) {
+		if (value instanceof List<?> list) {
+			return "[" + String.join(", ", list.stream().map(String::valueOf).toList()) + "]";
+		}
+		return String.valueOf(value);
 	}
 }

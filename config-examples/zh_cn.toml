@@ -3,16 +3,46 @@
     #If 0, disable item sweeping. If > 0, cool down (in seconds) between two item sweeping.
     #Range: 0 ~ 360000
     ITEM_SWEEP_INTERVAL = 900
-    #Other entities of types will be killed when cleaning, e.g. arrows. You can also kill mobs or even players by setting this.
+    #Item overload in a chunk. If exceeded, a warning message will be sent during the scheduled sweep.
+    #Range: 1 ~ 6400000
+    ITEM_OVERLOAD_THRESHOLD = 640
+    #Message to be sent when item overload threshold is exceeded (scheduled-sweep report). "$1" = chunk X, "$2" = chunk Z, "$3" = item count, "$4" = item key. File-only (not editable via command).
+    OVERLOAD_MESSAGE = "【清洁女仆】：区域($1, $2)的掉落物过多，共$3个！"
+    #Other entities of types will be killed when cleaning, e.g. arrows. You can also kill mobs or even players by setting this. Comma-separated ResourceLocations.
     EXTRA_ENTITY_TYPES = ["minecraft:arrow", "minecraft:spectral_arrow", "oceanworld:drip_ice"]
-    #What message will be sent to players when there's 15s, 30s and 60s left to sweep. "$1" stands for the remaining time (in seconds).
+    #Items in this list will never be cleaned. Comma-separated ResourceLocations.
+    ITEM_WHITELIST = ["minecraft:nether_star", "minecraft:heavy_core"]
+    #Items in this list will be cleaned but not added to the dustbin. Comma-separated ResourceLocations.
+    ITEM_BLACKLIST = ["minecraft:cobblestone", "minecraft:sand"]
+    #What message will be sent to players when there's 15s, 30s and 60s left to sweep. "$1" stands for the remaining time (in seconds). File-only.
     MESSAGE_BEFORE_SWEEP_15_30_60 = "【清洁女仆】：§6§l$1秒§r后将清除掉落物！"
-    #What message will be sent to players when there's 1s~10s left to sweep. "$1" stands for the remaining time (in seconds).
+    #What message will be sent to players when there's 1s~10s left to sweep. "$1" stands for the remaining time (in seconds). File-only.
     MESSAGE_BEFORE_SWEEP_1_10 = "【清洁女仆】：§9§l$1秒§r后清除掉落物，请妥善保管您的物品！"
-    #What message will be sent to players after a sweep. "$1" stands for the number of killed dropped items, and "$2" stands for the number of killed entities.
-    MESSAGE_AFTER_SWEEP = "【清洁女仆】：本次清扫带走了§6§l$1个§r掉落物、§6§l$2个§r卡服实体。§6§l15分钟§r后将开始下一次清扫！"
-    #What chat message will be sent to players after a sweep. Command will be appended to the end of the chat message.
+    #What message will be sent to players after a sweep. "$1" = dropped items, "$2" = extra entities, "$3" = blacklisted items. File-only.
+    MESSAGE_AFTER_SWEEP = "【清洁女仆】：本次清扫带走了§6§l$1个§r掉落物、§6§l$2个§r卡服实体、§6§l$3个§r黑名单物品！"
+    #What message will be sent to players when open a wrong dustbin. File-only.
+    MESSAGE_WRONG_DUSTBIN = "【清洁女仆】：垃圾箱索引无效。"
+    #Name prefix of dustbins.
+    DUSTBIN_NAME = "垃圾箱 "
+    #Count of dustbins.
+    #Range: 1 ~ 64
+    DUSTBIN_COUNT = 8
+    #What chat message will be sent to players after a sweep. Command will be appended to the end of the chat message. File-only.
     CHAT_MESSAGE_AFTER_SWEEP = "【清洁女仆】：§6§l15分钟§r后将开始下一次清扫~寻找丢失物品➡"
     #Permission level of a player to open the dustbin.
     #Range: 0 ~ 4
     PERMISSION_LEVEL_DUSTBIN = 1
+    #Permission level of a player to clean immediately.
+    #Range: 0 ~ 4
+    PERMISSION_LEVEL_CLEAN = 2
+    #Independent chunk overload check interval (in seconds). If 0, disable independent chunk overload detection.
+    #Range: 0 ~ 360000
+    CHUNK_OVERLOAD_CHECK_INTERVAL = 30
+    #Dropped item entity count in a single chunk before triggering an independent cleanup of that chunk.
+    #Range: 1 ~ 6400000
+    CHUNK_OVERLOAD_ENTITY_THRESHOLD = 200
+    #Chat message sent when a chunk overload is independently detected. "$1" = chunk X, "$2" = chunk Z, "$3" = dropped items cleaned. File-only.
+    CHUNK_OVERLOAD_MESSAGE = "【清洁女仆】：区块($1, $2)物品过载，已清理§6§l$3个§r掉落物。"
+    #Permission level of a player to use the click-to-teleport in chunk overload message.
+    #Range: 0 ~ 4
+    PERMISSION_LEVEL_TP = 2

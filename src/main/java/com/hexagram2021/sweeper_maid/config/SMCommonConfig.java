@@ -3,7 +3,9 @@ package com.hexagram2021.sweeper_maid.config;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.common.ForgeConfigSpec;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 清洁女仆模组通用配置类喵~
@@ -168,5 +170,64 @@ public final class SMCommonConfig {
 	 */
 	public static ForgeConfigSpec getConfig() {
 		return SPEC;
+	}
+
+	/**
+	 * 所有允许通过游戏内命令修改的配置键及其 ConfigValue 喵~
+	 * <p>
+	 * 不包含以 {@code MESSAGE_} 或 {@code _MESSAGE} 结尾的消息模板字段（按用户要求，
+	 * 提示消息只通过文件编辑）。
+	 * </p>
+	 * <p>使用 {@link LinkedHashMap} 保持声明顺序，便于命令列出。</p>
+	 */
+	private static final Map<String, ForgeConfigSpec.ConfigValue<?>> EDITABLE = new LinkedHashMap<>();
+	static {
+		EDITABLE.put("ITEM_SWEEP_INTERVAL", ITEM_SWEEP_INTERVAL);
+		EDITABLE.put("ITEM_OVERLOAD_THRESHOLD", ITEM_OVERLOAD_THRESHOLD);
+		EDITABLE.put("EXTRA_ENTITY_TYPES", EXTRA_ENTITY_TYPES);
+		EDITABLE.put("ITEM_WHITELIST", ITEM_WHITELIST);
+		EDITABLE.put("ITEM_BLACKLIST", ITEM_BLACKLIST);
+		EDITABLE.put("DUSTBIN_NAME", DUSTBIN_NAME);
+		EDITABLE.put("DUSTBIN_COUNT", DUSTBIN_COUNT);
+		EDITABLE.put("PERMISSION_LEVEL_DUSTBIN", PERMISSION_LEVEL_DUSTBIN);
+		EDITABLE.put("PERMISSION_LEVEL_CLEAN", PERMISSION_LEVEL_CLEAN);
+		EDITABLE.put("CHUNK_OVERLOAD_CHECK_INTERVAL", CHUNK_OVERLOAD_CHECK_INTERVAL);
+		EDITABLE.put("CHUNK_OVERLOAD_ENTITY_THRESHOLD", CHUNK_OVERLOAD_ENTITY_THRESHOLD);
+		EDITABLE.put("PERMISSION_LEVEL_TP", PERMISSION_LEVEL_TP);
+	}
+
+	/**
+	 * 获取所有可通过命令修改的配置键 → ConfigValue 映射喵~
+	 *
+	 * @return 不可变视图喵~
+	 */
+	public static Map<String, ForgeConfigSpec.ConfigValue<?>> getEditableConfig() {
+		return EDITABLE;
+	}
+
+	/**
+	 * 热应用配置变更并落盘喵~
+	 * <p>
+	 * 调用 {@link ForgeConfigSpec.ConfigValue#set(Object)} 写入值并刷新缓存，
+	 * 随后调用 {@link ForgeConfigSpec#save()} 持久化到磁盘。
+	 * </p>
+	 *
+	 * @param key   配置键（必须在 {@link #getEditableConfig()} 中）
+	 * @param value 新值
+	 * @return 操作是否成功喵~
+	 */
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	public static boolean setAndSave(String key, Object value) {
+		ForgeConfigSpec.ConfigValue<?> cv = EDITABLE.get(key);
+		if (cv == null) {
+			return false;
+		}
+		try {
+			((ForgeConfigSpec.ConfigValue) cv).set(value);
+		} catch (ClassCastException ex) {
+			return false;
+		}
+		SPEC.save();
+		return true;
 	}
 }
