@@ -7,8 +7,11 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -23,12 +26,9 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
 
 import javax.annotation.Nullable;
-import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * 清洁女仆模组命令注册类喵~
@@ -51,6 +51,48 @@ public final class SMCommands {
 	 * 默认权限等级（config 命令）喵~ 与 server 命令反馈线一致，设为 2（op）。
 	 */
 	private static final int CONFIG_PERMISSION_LEVEL = 2;
+
+	/**
+	 * 补全：所有可通过命令修改的配置键喵~
+	 */
+	private static final SuggestionProvider<CommandSourceStack> KEY_SUGGESTION_ALL =
+			(ctx, builder) -> SharedSuggestionProvider.suggest(SMCommonConfig.getEditableConfig().keySet(), builder);
+
+	/**
+	 * 补全：仅非列表键（int / String）喵~用于 {@code config set <key>}。
+	 */
+	private static final SuggestionProvider<CommandSourceStack> KEY_SUGGESTION_NON_LIST =
+			(ctx, builder) -> SharedSuggestionProvider.suggest(
+					SMCommonConfig.getEditableConfig().entrySet().stream()
+							.filter(e -> !(e.getValue() == SMCommonConfig.EXTRA_ENTITY_TYPES
+									|| e.getValue() == SMCommonConfig.ITEM_WHITELIST
+									|| e.getValue() == SMCommonConfig.ITEM_BLACKLIST))
+							.map(Map.Entry::getKey),
+					builder);
+
+	/**
+	 * 补全：仅列表键喵~用于 {@code config add <key>} / {@code config remove <key>}。
+	 */
+	private static final SuggestionProvider<CommandSourceStack> KEY_SUGGESTION_LIST =
+			(ctx, builder) -> SharedSuggestionProvider.suggest(
+					new String[]{ "EXTRA_ENTITY_TYPES", "ITEM_WHITELIST", "ITEM_BLACKLIST" }, builder);
+
+	/**
+	 * 补全：当前列表已有元素喵~用于 {@code config remove <key> <id>}，避免输入错误 id。
+	 */
+	@SuppressWarnings("unchecked")
+	private static final SuggestionProvider<CommandSourceStack> LIST_VALUE_SUGGESTION =
+			(ctx, builder) -> {
+				String key = StringArgumentType.getString(ctx, "key");
+				ForgeConfigSpec.ConfigValue<?> cv = SMCommonConfig.getEditableConfig().get(key);
+				if (!(cv == SMCommonConfig.EXTRA_ENTITY_TYPES
+						|| cv == SMCommonConfig.ITEM_WHITELIST
+						|| cv == SMCommonConfig.ITEM_BLACKLIST)) {
+					return Suggestions.empty();
+				}
+				List<String> current = (List<String>) cv.get();
+				return SharedSuggestionProvider.suggest(current.stream(), builder);
+			};
 	/**
 	 * 注册清洁女仆命令喵~
 	 *
@@ -84,13 +126,30 @@ public final class SMCommands {
 						.executes(SMCommands::configList))
 				.then(Commands.literal("get")
 						.then(Commands.argument("key", StringArgumentType.string())
+								.suggests(KEY_SUGGESTION_ALL)
 								.executes(ctx -> configGet(ctx.getSource(), StringArgumentType.getString(ctx, "key")))))
 				.then(Commands.literal("set")
 						.then(Commands.argument("key", StringArgumentType.string())
+								.suggests(KEY_SUGGESTION_NON_LIST)
 								.then(Commands.argument("value", StringArgumentType.greedyString())
 										.executes(ctx -> configSet(ctx.getSource(),
 												StringArgumentType.getString(ctx, "key"),
-												StringArgumentType.getString(ctx, "value")))))));
+												StringArgumentType.getString(ctx, "value"))))))
+				.then(Commands.literal("add")
+						.then(Commands.argument("key", StringArgumentType.string())
+								.suggests(KEY_SUGGESTION_LIST)
+								.then(Commands.argument("id", StringArgumentType.string())
+										.executes(ctx -> configAdd(ctx.getSource(),
+												StringArgumentType.getString(ctx, "key"),
+												StringArgumentType.getString(ctx, "id"))))))
+				.then(Commands.literal("remove")
+						.then(Commands.argument("key", StringArgumentType.string())
+								.suggests(KEY_SUGGESTION_LIST)
+								.then(Commands.argument("id", StringArgumentType.string())
+										.suggests(LIST_VALUE_SUGGESTION)
+										.executes(ctx -> configRemove(ctx.getSource(),
+												StringArgumentType.getString(ctx, "key"),
+												StringArgumentType.getString(ctx, "id")))))));
 
 		return root;
 	}
@@ -204,14 +263,14 @@ public final class SMCommands {
 	}
 
 	/**
-	 * 热修改指定配置键并立即落盘喵~
+	 * 热修改指定（非列表）配置键并立即落盘喵~
 	 * <p>
 	 * 值解析规则：
 	 * <ul>
 	 *     <li>整型（{@link ForgeConfigSpec.IntValue}）：按 {@link Integer#parseInt(String)} 解析；</li>
-	 *     <li>字符串：原样写入；</li>
-	 *     <li>{@code List<String>}：以逗号分隔，每个元素按 {@link ResourceLocation#isValidResourceLocation(String)}
-	 *         校验（仅用于 EXTRA_ENTITY_TYPES / ITEM_WHITELIST / ITEM_BLACKLIST）。</li>
+	 *     <li>字符串（如 {@code DUSTBIN_NAME}）：原样写入；</li>
+	 *     <li>列表键（{@code EXTRA_ENTITY_TYPES} / {@code ITEM_WHITELIST} / {@code ITEM_BLACKLIST}）
+	 *         不通过此命令修改，请使用 {@code /sweepermaid config add/remove <key> <id>}。</li>
 	 * </ul>
 	 * </p>
 	 */
@@ -224,23 +283,23 @@ public final class SMCommands {
 					+ " (message templates are file-only)"));
 			return 0;
 		}
+		if (cv == SMCommonConfig.EXTRA_ENTITY_TYPES
+				|| cv == SMCommonConfig.ITEM_WHITELIST
+				|| cv == SMCommonConfig.ITEM_BLACKLIST) {
+			source.sendFailure(Component.literal("[Sweeper Maid] List keys must be edited via "
+					+ "/sweepermaid config add/remove " + key + " <id>"));
+			return 0;
+		}
 
 		Object newValue;
 		try {
-			if (cv instanceof ForgeConfigSpec.IntValue intValue) {
+			if (cv instanceof ForgeConfigSpec.IntValue) {
 				newValue = Integer.parseInt(valueText.trim());
-			} else if (cv == SMCommonConfig.EXTRA_ENTITY_TYPES
-					|| cv == SMCommonConfig.ITEM_WHITELIST
-					|| cv == SMCommonConfig.ITEM_BLACKLIST) {
-				newValue = parseStringList(valueText);
 			} else {
 				newValue = valueText;
 			}
 		} catch (NumberFormatException ex) {
 			source.sendFailure(Component.literal("[Sweeper Maid] Invalid integer value for " + key + ": " + valueText));
-			return 0;
-		} catch (IllegalArgumentException ex) {
-			source.sendFailure(Component.literal("[Sweeper Maid] " + ex.getMessage()));
 			return 0;
 		}
 
@@ -256,21 +315,88 @@ public final class SMCommands {
 	}
 
 	/**
-	 * 解析逗号分隔的字符串列表，对每个元素做 ResourceLocation 合法性校验喵~
+	 * 向列表配置键追加一个元素并落盘喵~
+	 * <p>
+	 * 仅适用于 {@code EXTRA_ENTITY_TYPES} / {@code ITEM_WHITELIST} / {@code ITEM_BLACKLIST}。
+	 * 新元素必须通过 {@link ResourceLocation#isValidResourceLocation(String)} 校验，且不在列表中已存在。
+	 * </p>
+	 *
+	 * @param source 命令源喵~
+	 * @param key    列表键名喵~
+	 * @param id     要添加的 ResourceLocation 字符串喵~
+	 * @return 命令执行结果码喵~
 	 */
-	private static List<String> parseStringList(String text) {
-		List<String> raw = Arrays.stream(text.split(","))
-				.map(String::trim)
-				.filter(s -> !s.isEmpty())
-				.collect(Collectors.toList());
-		List<String> validated = new ArrayList<>(raw.size());
-		for (String s : raw) {
-			if (!ResourceLocation.isValidResourceLocation(s)) {
-				throw new IllegalArgumentException("Invalid ResourceLocation in list: " + s);
-			}
-			validated.add(s);
+	@SuppressWarnings("unchecked")
+	private static int configAdd(CommandSourceStack source, String key, String id) {
+		String trimmed = id.trim();
+		Map<String, ForgeConfigSpec.ConfigValue<?>> editable = SMCommonConfig.getEditableConfig();
+		ForgeConfigSpec.ConfigValue<?> cv = editable.get(key);
+		if (!isListConfigValue(cv)) {
+			source.sendFailure(Component.literal("[Sweeper Maid] " + key + " is not a list config key."));
+			return 0;
 		}
-		return validated;
+		if (!ResourceLocation.isValidResourceLocation(trimmed)) {
+			source.sendFailure(Component.literal("[Sweeper Maid] Invalid ResourceLocation: " + trimmed));
+			return 0;
+		}
+		List<String> current = new ArrayList<>((List<String>) cv.get());
+		if (current.contains(trimmed)) {
+			source.sendFailure(Component.literal("[Sweeper Maid] " + trimmed + " already in " + key));
+			return 0;
+		}
+		current.add(trimmed);
+		boolean ok = SMCommonConfig.setAndSave(key, current);
+		if (!ok) {
+			source.sendFailure(Component.literal("[Sweeper Maid] Failed to add to " + key));
+			return 0;
+		}
+		source.sendSuccess(() -> Component.literal("[Sweeper Maid] Added " + trimmed + " to " + key
+				+ ". Now: " + formatValueForDisplay(current)), true);
+		return 1;
+	}
+
+	/**
+	 * 从列表配置键移除一个元素并落盘喵~
+	 * <p>
+	 * 仅适用于 {@code EXTRA_ENTITY_TYPES} / {@code ITEM_WHITELIST} / {@code ITEM_BLACKLIST}。
+	 * </p>
+	 *
+	 * @param source 命令源喵~
+	 * @param key    列表键名喵~
+	 * @param id     要移除的 ResourceLocation 字符串喵~
+	 * @return 命令执行结果码喵~
+	 */
+	@SuppressWarnings("unchecked")
+	private static int configRemove(CommandSourceStack source, String key, String id) {
+		String trimmed = id.trim();
+		Map<String, ForgeConfigSpec.ConfigValue<?>> editable = SMCommonConfig.getEditableConfig();
+		ForgeConfigSpec.ConfigValue<?> cv = editable.get(key);
+		if (!isListConfigValue(cv)) {
+			source.sendFailure(Component.literal("[Sweeper Maid] " + key + " is not a list config key."));
+			return 0;
+		}
+		List<String> current = new ArrayList<>((List<String>) cv.get());
+		if (!current.remove(trimmed)) {
+			source.sendFailure(Component.literal("[Sweeper Maid] " + trimmed + " is not in " + key));
+			return 0;
+		}
+		boolean ok = SMCommonConfig.setAndSave(key, current);
+		if (!ok) {
+			source.sendFailure(Component.literal("[Sweeper Maid] Failed to remove from " + key));
+			return 0;
+		}
+		source.sendSuccess(() -> Component.literal("[Sweeper Maid] Removed " + trimmed + " from " + key
+				+ ". Now: " + formatValueForDisplay(current)), true);
+		return 1;
+	}
+
+	/**
+	 * 判断 ConfigValue 是否为列表类型喵~
+	 */
+	private static boolean isListConfigValue(ForgeConfigSpec.ConfigValue<?> cv) {
+		return cv == SMCommonConfig.EXTRA_ENTITY_TYPES
+				|| cv == SMCommonConfig.ITEM_WHITELIST
+				|| cv == SMCommonConfig.ITEM_BLACKLIST;
 	}
 
 	/**
