@@ -7,14 +7,15 @@
 <a name="english"></a>
 ## English
 
-A Minecraft Forge 1.20.1 mod for optimizing servers by periodically sweeping dropped items and detecting chunk overloads.
+A Minecraft Forge 1.20.1 mod for optimizing servers by periodically sweeping dropped items, cleaning unnamed non-player entities, and detecting chunk overloads.
 
 Fork of [Viola-Siemens/Sweeper-Maid](https://github.com/Viola-Siemens/Sweeper-Maid), enhanced with:
 
 - **Independent chunk-overload cleanup** that runs on its own cadence (decoupled from the scheduled sweep). When a single chunk has too many dropped item entities, that chunk is cleaned immediately.
 - **Clickable teleport** in the chunk-overload chat message — click the coordinates to run `/sweepermaid tp <x> <z>` and jump to the affected chunk.
 - **FIFO dustbin storage** — newly swept items go to the lowest-index dustbin; when all dustbins are full, the oldest items (stored in the highest-index dustbin) are discarded to make room.
-- **In-game config commands with hot-reload** — most config values (except message templates) can be read and modified at runtime via `/sweepermaid config`, with automatic persistence. List-type configs (`EXTRA_ENTITY_TYPES`, `ITEM_WHITELIST`, `ITEM_BLACKLIST`) support per-element `add`/`remove`. Tab-completion is available on the `key` argument and on list-element removal.
+- **Unnamed-entity cleanup** — every non-player entity without a custom name is cleared during a scheduled or manual full sweep. Named entities are preserved.
+- **In-game config commands with hot-reload** — most config values (except message templates) can be read and modified at runtime via `/sweepermaid config`, with automatic persistence. List-type configs (`ITEM_WHITELIST`, `ITEM_BLACKLIST`) support per-element `add`/`remove`. Tab-completion is available on the `key` argument and on list-element removal.
 
 ### Commands
 
@@ -33,7 +34,7 @@ Fork of [Viola-Siemens/Sweeper-Maid](https://github.com/Viola-Siemens/Sweeper-Ma
 
 - **Integer keys** (via `set`): `ITEM_SWEEP_INTERVAL`, `DUSTBIN_COUNT`, `PERMISSION_LEVEL_DUSTBIN`, `PERMISSION_LEVEL_CLEAN`, `CHUNK_OVERLOAD_CHECK_INTERVAL`, `CHUNK_OVERLOAD_ENTITY_THRESHOLD`, `PERMISSION_LEVEL_TP`.
 - **String key** (via `set`): `DUSTBIN_NAME`.
-- **List keys** (via `add` / `remove`): `EXTRA_ENTITY_TYPES`, `ITEM_WHITELIST`, `ITEM_BLACKLIST`.
+- **List keys** (via `add` / `remove`): `ITEM_WHITELIST`, `ITEM_BLACKLIST`.
 
 Message templates (`MESSAGE_*`, `CHAT_MESSAGE_AFTER_SWEEP`, `CHUNK_OVERLOAD_MESSAGE`, etc.) are **file-only** — edit `config/sweeper_maid-common.toml` directly and Forge will hot-reload them. Interval configs (`ITEM_SWEEP_INTERVAL`, `CHUNK_OVERLOAD_CHECK_INTERVAL`) hot-reload with a "min(newInterval, currentRemaining)" clamp so a smaller new value bites immediately.
 
@@ -42,7 +43,6 @@ Message templates (`MESSAGE_*`, `CHAT_MESSAGE_AFTER_SWEEP`, `CHUNK_OVERLOAD_MESS
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `ITEM_SWEEP_INTERVAL` | int | `600` | Seconds between scheduled sweeps. 0 disables the scheduled sweep. |
-| `EXTRA_ENTITY_TYPES` | list | `["minecraft:arrow","minecraft:spectral_arrow"]` | Entity types also killed during sweeps. |
 | `ITEM_WHITELIST` | list | `["minecraft:nether_star","minecraft:heavy_core"]` | Items never cleaned. |
 | `ITEM_BLACKLIST` | list | `["minecraft:cobblestone","minecraft:sand"]` | Items cleaned but NOT stored in dustbin. |
 | `DUSTBIN_NAME` | string | `"Dustbin "` | Prefix for dustbin container titles. |
@@ -74,14 +74,15 @@ The built jar will be in `build/libs/`.
 <a name="中文"></a>
 ## 中文
 
-一个 Minecraft Forge 1.20.1 模组，通过定期清扫掉落物和检测区块过载来优化服务器性能。
+一个 Minecraft Forge 1.20.1 模组，通过定期清扫掉落物、清理未命名的非玩家实体和检测区块过载来优化服务器性能。
 
 本项目 Fork 自 [Viola-Siemens/Sweeper-Maid](https://github.com/Viola-Siemens/Sweeper-Maid)，增强功能如下：
 
 - **独立的区块过载清理**：与定时清扫解耦，按独立周期运行。当某个区块的掉落物实体过多时，立即清理该单区块。
 - **可点击传送**：区块过载的聊天消息中坐标可点击，点击后执行 `/sweepermaid tp <x> <z>` 传送过去。
 - **FIFO 垃圾箱存储**：新清扫的物品进入低 index 的垃圾箱；当所有垃圾箱都满时，把最高 index（最旧）的物品彻底删除腾出空间。
-- **游戏内配置命令 + 热加载**：除消息模板外，大部分配置项可在运行时通过 `/sweepermaid config` 读写并自动持久化。列表类型（`EXTRA_ENTITY_TYPES`、`ITEM_WHITELIST`、`ITEM_BLACKLIST`）支持逐条 `add`/`remove`，并配备 key 参数 Tab 补全和已有元素补全。
+- **未命名实体清理**：每次定时或手动完整清扫时，所有没有自定义名称的非玩家实体都会被清除；已命名实体会保留。
+- **游戏内配置命令 + 热加载**：除消息模板外，大部分配置项可在运行时通过 `/sweepermaid config` 读写并自动持久化。列表类型（`ITEM_WHITELIST`、`ITEM_BLACKLIST`）支持逐条 `add`/`remove`，并配备 key 参数 Tab 补全和已有元素补全。
 
 ### 命令
 
@@ -100,7 +101,7 @@ The built jar will be in `build/libs/`.
 
 - **整型键**（通过 `set`）：`ITEM_SWEEP_INTERVAL`、`DUSTBIN_COUNT`、`PERMISSION_LEVEL_DUSTBIN`、`PERMISSION_LEVEL_CLEAN`、`CHUNK_OVERLOAD_CHECK_INTERVAL`、`CHUNK_OVERLOAD_ENTITY_THRESHOLD`、`PERMISSION_LEVEL_TP`。
 - **字符串键**（通过 `set`）：`DUSTBIN_NAME`。
-- **列表键**（通过 `add` / `remove`）：`EXTRA_ENTITY_TYPES`、`ITEM_WHITELIST`、`ITEM_BLACKLIST`。
+- **列表键**（通过 `add` / `remove`）：`ITEM_WHITELIST`、`ITEM_BLACKLIST`。
 
 消息模板（`MESSAGE_*`、`CHAT_MESSAGE_AFTER_SWEEP`、`CHUNK_OVERLOAD_MESSAGE` 等）**仅能通过文件修改**——直接编辑 `config/sweeper_maid-common.toml`，Forge 会自动热加载。间隔型配置（`ITEM_SWEEP_INTERVAL`、`CHUNK_OVERLOAD_CHECK_INTERVAL`）热加载时按"取 min(新间隔, 当前剩余)"策略缩短计时器，新值立即生效。
 
@@ -109,7 +110,6 @@ The built jar will be in `build/libs/`.
 | 键 | 类型 | 默认 | 含义 |
 |---|---|---|---|
 | `ITEM_SWEEP_INTERVAL` | int | `600` | 定时清扫间隔（秒）。0 = 禁用定时清扫。 |
-| `EXTRA_ENTITY_TYPES` | list | `["minecraft:arrow","minecraft:spectral_arrow"]` | 清扫时也会被清除的实体类型。 |
 | `ITEM_WHITELIST` | list | `["minecraft:nether_star","minecraft:heavy_core"]` | 永远不会被清除的物品。 |
 | `ITEM_BLACKLIST` | list | `["minecraft:cobblestone","minecraft:sand"]` | 会被清除但不存入垃圾箱的物品。 |
 | `DUSTBIN_NAME` | string | `"Dustbin "` | 垃圾箱容器标题前缀。 |

@@ -55,7 +55,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <ul>
  *     <li>定期扫描并清理服务器中的掉落物品</li>
  *     <li>将清理的物品存储到垃圾箱中供玩家查询</li>
- *     <li>支持清理额外的实体类型（如箭矢）</li>
+ *     <li>清理未命名的非玩家实体</li>
  *     <li>提供倒计时提示和清理结果反馈</li>
  *     <li>支持物品黑名单和白名单配置</li>
  *     <li>检测并清理掉落物品过载的区块，坐标可点击传送到对应区块</li>
@@ -295,7 +295,7 @@ public class SweeperMaid {
 	/**
 	 * 执行清理操作喵~
 	 * <p>
-	 * 扫描所有维度的实体，清理掉落物品和额外实体类型，并将物品存入垃圾箱喵~
+	 * 扫描所有维度的实体，清理掉落物品和未命名的非玩家实体，并将物品存入垃圾箱喵~
 	 * 清理完成后向玩家发送统计信息和垃圾箱访问提示喵~
 	 * </p>
 	 *
@@ -313,7 +313,7 @@ public class SweeperMaid {
 			List<Entity> killedEntities = Lists.newArrayList();
 
 			for (Entity entity : entities) {
-				checkAndCollectEntity(server, serverLevel, entity, killedEntities, blacklistedItems, instance, droppedItems, extraEntities);
+				checkAndCollectEntity(server, entity, killedEntities, blacklistedItems, instance, droppedItems, extraEntities);
 			}
 
 			killedEntities.forEach(Entity::discard);
@@ -375,7 +375,7 @@ public class SweeperMaid {
 	 * 超过 {@code CHUNK_OVERLOAD_ENTITY_THRESHOLD} 阈值时：
 	 * </p>
 	 * <ol>
-	 *     <li>清理该单区块内的掉落物品（存入垃圾箱）与 {@code EXTRA_ENTITY_TYPES} 实体；</li>
+	 *     <li>清理该单区块内的掉落物品（存入垃圾箱）；</li>
 	 *     <li>向所有在线玩家发送聊天消息，坐标文字带 {@link ClickEvent.Action#RUN_COMMAND}
 	 *         事件，点击执行 {@code /sweepermaid tp <x> <z>} 传送过去。</li>
 	 * </ol>
@@ -492,7 +492,7 @@ public class SweeperMaid {
 		return dropped;
 	}
 
-	private static void checkAndCollectEntity(MinecraftServer server, ServerLevel serverLevel, @Nullable Entity entity, List<Entity> killedEntities, AtomicInteger blacklistedItems, SMSavedData instance, AtomicInteger droppedItems, AtomicInteger extraEntities) {
+	private static void checkAndCollectEntity(MinecraftServer server, @Nullable Entity entity, List<Entity> killedEntities, AtomicInteger blacklistedItems, SMSavedData instance, AtomicInteger droppedItems, AtomicInteger extraEntities) {
 		if (entity instanceof ItemEntity itemEntity) {
 			ItemStack itemStack = itemEntity.getItem();
 			ResourceLocation itemKey = server.registryAccess().registryOrThrow(Registries.ITEM).getKey(itemStack.getItem());
@@ -512,15 +512,9 @@ public class SweeperMaid {
 					}
 				}
 			}
-		} else if (entity != null) {
-			ResourceLocation typeKey = server.registryAccess().registryOrThrow(Registries.ENTITY_TYPE).getKey(entity.getType());
-			if (typeKey != null) {
-				String type = typeKey.toString();
-				if (SMCommonConfig.EXTRA_ENTITY_TYPES.get().contains(type)) {
-					extraEntities.incrementAndGet();
-					killedEntities.add(entity);
-				}
-			}
+		} else if (entity != null && !(entity instanceof Player) && !entity.hasCustomName()) {
+			extraEntities.incrementAndGet();
+			killedEntities.add(entity);
 		}
 	}
 }

@@ -14,7 +14,7 @@ import java.util.Map;
  * <ul>
  *     <li>清理间隔和时间设置喵~</li>
  *     <li>物品白名单和黑名单喵~</li>
- *     <li>额外实体类型喵~</li>
+ *     <li>未命名非玩家实体清理喵~</li>
  *     <li>消息模板和提示语喵~</li>
  *     <li>垃圾箱数量和权限等级喵~</li>
  *     <li>独立的区块过载检测和点击传送喵~</li>
@@ -38,10 +38,6 @@ public final class SMCommonConfig {
 	 * 物品清理间隔（秒），0 表示禁用自动清理喵~
 	 */
 	public static final ForgeConfigSpec.IntValue ITEM_SWEEP_INTERVAL;
-	/**
-	 * 需要清理的额外实体类型列表喵~
-	 */
-	public static final ForgeConfigSpec.ConfigValue<List<? extends String>> EXTRA_ENTITY_TYPES;
 	/**
 	 * 物品白名单，列表中的物品不会被清理喵~
 	 */
@@ -109,10 +105,6 @@ public final class SMCommonConfig {
 		ITEM_SWEEP_INTERVAL = BUILDER.comment("If 0, disable item sweeping. If > 0, cool down (in seconds) between two item sweeping.")
 				.defineInRange("ITEM_SWEEP_INTERVAL", 600, 0, 360000);
 
-		EXTRA_ENTITY_TYPES = BUILDER.comment("Other entities of types will be killed when cleaning, e.g. arrows. You can also kill mobs or even players by setting this.")
-				.defineListAllowEmpty("EXTRA_ENTITY_TYPES", List.of(
-						new ResourceLocation("arrow").toString(), new ResourceLocation("spectral_arrow").toString(), new ResourceLocation("oceanworld", "drip_ice").toString()
-				), o -> o instanceof String str && ResourceLocation.isValidResourceLocation(str));
 		ITEM_WHITELIST = BUILDER.comment("Items in this list will never be cleaned and will be kept as item entity until it disappear.")
 				.defineListAllowEmpty("ITEM_WHITELIST", List.of(
 						new ResourceLocation(ResourceLocation.DEFAULT_NAMESPACE, "nether_star").toString(),
@@ -168,7 +160,6 @@ public final class SMCommonConfig {
 	private static final Map<String, ForgeConfigSpec.ConfigValue<?>> EDITABLE = new LinkedHashMap<>();
 	static {
 		EDITABLE.put("ITEM_SWEEP_INTERVAL", ITEM_SWEEP_INTERVAL);
-		EDITABLE.put("EXTRA_ENTITY_TYPES", EXTRA_ENTITY_TYPES);
 		EDITABLE.put("ITEM_WHITELIST", ITEM_WHITELIST);
 		EDITABLE.put("ITEM_BLACKLIST", ITEM_BLACKLIST);
 		EDITABLE.put("DUSTBIN_NAME", DUSTBIN_NAME);
