@@ -7,6 +7,8 @@
     ITEM_WHITELIST = ["minecraft:nether_star", "minecraft:heavy_core"]
     #Items in this list will be cleaned but not added to the dustbin. Comma-separated ResourceLocations.
     ITEM_BLACKLIST = ["minecraft:cobblestone", "minecraft:sand"]
+    #Entities whose EntityType id is in this list will never be cleaned. Applies to all non-item entities (living entities, vehicles, etc.). Useful for whitelisting entities found to be wrongly swept. Comma-separated ResourceLocations.
+    ENTITY_WHITELIST = ["minecraft:villager", "minecraft:allay"]
     #What message will be sent to players when there's 15s, 30s and 60s left to sweep. "$1" stands for the remaining time (in seconds). File-only.
     MESSAGE_BEFORE_SWEEP_15_30_60 = "【清洁女仆】：§6§l$1秒§r后将清除掉落物！"
     #What message will be sent to players when there's 1s~10s left to sweep. "$1" stands for the remaining time (in seconds). File-only.

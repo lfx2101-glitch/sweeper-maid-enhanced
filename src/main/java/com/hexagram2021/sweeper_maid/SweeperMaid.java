@@ -518,6 +518,13 @@ public class SweeperMaid {
 				&& !(entity instanceof Player)
 				&& !(entity instanceof ArmorStand)
 				&& !entity.hasCustomName()) {
+			// Entity whitelist applies to all non-item entities (living ones here; vehicles/
+			// decorations are already excluded by the instanceof LivingEntity check above).
+			ResourceLocation entityKey = server.registryAccess()
+					.registryOrThrow(Registries.ENTITY_TYPE).getKey(entity.getType());
+			if (entityKey == null || SMCommonConfig.ENTITY_WHITELIST.get().contains(entityKey.toString())) {
+				return;
+			}
 			extraEntities.incrementAndGet();
 			killedEntities.add(entity);
 		}

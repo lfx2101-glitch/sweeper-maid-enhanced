@@ -65,7 +65,8 @@ public final class SMCommands {
 			(ctx, builder) -> SharedSuggestionProvider.suggest(
 					SMCommonConfig.getEditableConfig().entrySet().stream()
 							.filter(e -> !(e.getValue() == SMCommonConfig.ITEM_WHITELIST
-									|| e.getValue() == SMCommonConfig.ITEM_BLACKLIST))
+									|| e.getValue() == SMCommonConfig.ITEM_BLACKLIST
+									|| e.getValue() == SMCommonConfig.ENTITY_WHITELIST))
 							.map(Map.Entry::getKey),
 					builder);
 
@@ -74,7 +75,7 @@ public final class SMCommands {
 	 */
 	private static final SuggestionProvider<CommandSourceStack> KEY_SUGGESTION_LIST =
 			(ctx, builder) -> SharedSuggestionProvider.suggest(
-					new String[]{ "ITEM_WHITELIST", "ITEM_BLACKLIST" }, builder);
+					new String[]{ "ITEM_WHITELIST", "ITEM_BLACKLIST", "ENTITY_WHITELIST" }, builder);
 
 	/**
 	 * 补全：当前列表已有元素喵~用于 {@code config remove <key> <id>}，避免输入错误 id。
@@ -85,7 +86,8 @@ public final class SMCommands {
 				String key = StringArgumentType.getString(ctx, "key");
 				ForgeConfigSpec.ConfigValue<?> cv = SMCommonConfig.getEditableConfig().get(key);
 				if (!(cv == SMCommonConfig.ITEM_WHITELIST
-						|| cv == SMCommonConfig.ITEM_BLACKLIST)) {
+						|| cv == SMCommonConfig.ITEM_BLACKLIST
+						|| cv == SMCommonConfig.ENTITY_WHITELIST)) {
 					return Suggestions.empty();
 				}
 				List<String> current = (List<String>) cv.get();
@@ -282,7 +284,8 @@ public final class SMCommands {
 			return 0;
 		}
 		if (cv == SMCommonConfig.ITEM_WHITELIST
-				|| cv == SMCommonConfig.ITEM_BLACKLIST) {
+				|| cv == SMCommonConfig.ITEM_BLACKLIST
+				|| cv == SMCommonConfig.ENTITY_WHITELIST) {
 			source.sendFailure(Component.literal("[Sweeper Maid] List keys must be edited via "
 					+ "/sweepermaid config add/remove " + key + " <id>"));
 			return 0;
@@ -314,7 +317,7 @@ public final class SMCommands {
 	/**
 	 * 向列表配置键追加一个元素并落盘喵~
 	 * <p>
-	 * 仅适用于 {@code ITEM_WHITELIST} / {@code ITEM_BLACKLIST}。
+	 * 仅适用于 {@code ITEM_WHITELIST} / {@code ITEM_BLACKLIST} / {@code ENTITY_WHITELIST}。
 	 * 新元素必须通过 {@link ResourceLocation#isValidResourceLocation(String)} 校验，且不在列表中已存在。
 	 * </p>
 	 *
@@ -355,7 +358,7 @@ public final class SMCommands {
 	/**
 	 * 从列表配置键移除一个元素并落盘喵~
 	 * <p>
-	 * 仅适用于 {@code ITEM_WHITELIST} / {@code ITEM_BLACKLIST}。
+	 * 仅适用于 {@code ITEM_WHITELIST} / {@code ITEM_BLACKLIST} / {@code ENTITY_WHITELIST}。
 	 * </p>
 	 *
 	 * @param source 命令源喵~
@@ -392,7 +395,8 @@ public final class SMCommands {
 	 */
 	private static boolean isListConfigValue(ForgeConfigSpec.ConfigValue<?> cv) {
 		return cv == SMCommonConfig.ITEM_WHITELIST
-				|| cv == SMCommonConfig.ITEM_BLACKLIST;
+				|| cv == SMCommonConfig.ITEM_BLACKLIST
+				|| cv == SMCommonConfig.ENTITY_WHITELIST;
 	}
 
 	/**

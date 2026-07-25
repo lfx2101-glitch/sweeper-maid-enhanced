@@ -47,6 +47,11 @@ public final class SMCommonConfig {
 	 */
 	public static final ForgeConfigSpec.ConfigValue<List<? extends String>> ITEM_BLACKLIST;
 	/**
+	 * 实体白名单，列表中的实体类型不会被清理喵~
+	 * <p>对所有掉落物以外的实体有效，便于发现有实体被误清时进行补救。</p>
+	 */
+	public static final ForgeConfigSpec.ConfigValue<List<? extends String>> ENTITY_WHITELIST;
+	/**
 	 * 清理前 15/30/60 秒的提示消息模板喵~
 	 */
 	public static final ForgeConfigSpec.ConfigValue<String> MESSAGE_BEFORE_SWEEP_15_30_60;
@@ -115,6 +120,11 @@ public final class SMCommonConfig {
 						new ResourceLocation(ResourceLocation.DEFAULT_NAMESPACE, "cobblestone").toString(),
 						new ResourceLocation(ResourceLocation.DEFAULT_NAMESPACE, "sand").toString()
 				), o -> o instanceof String str && ResourceLocation.isValidResourceLocation(str));
+		ENTITY_WHITELIST = BUILDER.comment("Entities whose EntityType id is in this list will never be cleaned. Applies to all non-item entities (living entities, vehicles, etc.). Useful for whitelisting entities found to be wrongly swept.")
+				.defineListAllowEmpty("ENTITY_WHITELIST", List.of(
+						new ResourceLocation(ResourceLocation.DEFAULT_NAMESPACE, "villager").toString(),
+						new ResourceLocation(ResourceLocation.DEFAULT_NAMESPACE, "allay").toString()
+				), o -> o instanceof String str && ResourceLocation.isValidResourceLocation(str));
 		MESSAGE_BEFORE_SWEEP_15_30_60 = BUILDER.comment("What message will be sent to players when there's 15s, 30s and 60s left to sweep. \"$1\" stands for the remaining time (in seconds).")
 				.define("MESSAGE_BEFORE_SWEEP_15_30_60", "[Sweeper Maid]: I'll sweep the floor in $1 seconds!");
 		MESSAGE_BEFORE_SWEEP_1_10 = BUILDER.comment("What message will be sent to players when there's 1s~10s left to sweep. \"$1\" stands for the remaining time (in seconds).")
@@ -162,6 +172,7 @@ public final class SMCommonConfig {
 		EDITABLE.put("ITEM_SWEEP_INTERVAL", ITEM_SWEEP_INTERVAL);
 		EDITABLE.put("ITEM_WHITELIST", ITEM_WHITELIST);
 		EDITABLE.put("ITEM_BLACKLIST", ITEM_BLACKLIST);
+		EDITABLE.put("ENTITY_WHITELIST", ENTITY_WHITELIST);
 		EDITABLE.put("DUSTBIN_NAME", DUSTBIN_NAME);
 		EDITABLE.put("DUSTBIN_COUNT", DUSTBIN_COUNT);
 		EDITABLE.put("PERMISSION_LEVEL_DUSTBIN", PERMISSION_LEVEL_DUSTBIN);
