@@ -7,14 +7,14 @@
 <a name="english"></a>
 ## English
 
-A Minecraft Forge 1.20.1 mod for optimizing servers by periodically sweeping dropped items, cleaning unnamed non-player entities, and detecting chunk overloads.
+A Minecraft Forge 1.20.1 mod for optimizing servers by periodically sweeping dropped items, cleaning unnamed living entities, and detecting chunk overloads.
 
 Fork of [Viola-Siemens/Sweeper-Maid](https://github.com/Viola-Siemens/Sweeper-Maid), enhanced with:
 
 - **Independent chunk-overload cleanup** that runs on its own cadence (decoupled from the scheduled sweep). When a single chunk has too many dropped item entities, that chunk is cleaned immediately.
 - **Clickable teleport** in the chunk-overload chat message — click the coordinates to run `/sweepermaid tp <x> <z>` and jump to the affected chunk.
 - **FIFO dustbin storage** — newly swept items go to the lowest-index dustbin; when all dustbins are full, the oldest items (stored in the highest-index dustbin) are discarded to make room.
-- **Unnamed-entity cleanup** — every non-player entity without a custom name is cleared during a scheduled or manual full sweep. Named entities are preserved.
+- **Unnamed living-entity cleanup** — every living entity (animals, monsters, water creatures, ambient) without a custom name is cleared during a scheduled or manual full sweep. Named entities, players, and armor stands are preserved. Non-living entities (minecarts, boats, item frames, paintings, etc.) are left untouched.
 - **In-game config commands with hot-reload** — most config values (except message templates) can be read and modified at runtime via `/sweepermaid config`, with automatic persistence. List-type configs (`ITEM_WHITELIST`, `ITEM_BLACKLIST`) support per-element `add`/`remove`. Tab-completion is available on the `key` argument and on list-element removal.
 
 ### Commands
@@ -74,14 +74,14 @@ The built jar will be in `build/libs/`.
 <a name="中文"></a>
 ## 中文
 
-一个 Minecraft Forge 1.20.1 模组，通过定期清扫掉落物、清理未命名的非玩家实体和检测区块过载来优化服务器性能。
+一个 Minecraft Forge 1.20.1 模组，通过定期清扫掉落物、清理未命名的生物实体和检测区块过载来优化服务器性能。
 
 本项目 Fork 自 [Viola-Siemens/Sweeper-Maid](https://github.com/Viola-Siemens/Sweeper-Maid)，增强功能如下：
 
 - **独立的区块过载清理**：与定时清扫解耦，按独立周期运行。当某个区块的掉落物实体过多时，立即清理该单区块。
 - **可点击传送**：区块过载的聊天消息中坐标可点击，点击后执行 `/sweepermaid tp <x> <z>` 传送过去。
 - **FIFO 垃圾箱存储**：新清扫的物品进入低 index 的垃圾箱；当所有垃圾箱都满时，把最高 index（最旧）的物品彻底删除腾出空间。
-- **未命名实体清理**：每次定时或手动完整清扫时，所有没有自定义名称的非玩家实体都会被清除；已命名实体会保留。
+- **未命名生物实体清理**：每次定时或手动完整清扫时，所有没有自定义名称的生物实体（动物、怪物、水中生物、环境生物）都会被清除；玩家、盔甲架、已命名实体保留。矿车、船、画、物品展示框等非生物实体不受影响。
 - **游戏内配置命令 + 热加载**：除消息模板外，大部分配置项可在运行时通过 `/sweepermaid config` 读写并自动持久化。列表类型（`ITEM_WHITELIST`、`ITEM_BLACKLIST`）支持逐条 `add`/`remove`，并配备 key 参数 Tab 补全和已有元素补全。
 
 ### 命令

@@ -23,6 +23,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -55,7 +57,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <ul>
  *     <li>定期扫描并清理服务器中的掉落物品</li>
  *     <li>将清理的物品存储到垃圾箱中供玩家查询</li>
- *     <li>清理未命名的非玩家实体</li>
+	 *     <li>清理未命名的非玩家生物实体</li>
  *     <li>提供倒计时提示和清理结果反馈</li>
  *     <li>支持物品黑名单和白名单配置</li>
  *     <li>检测并清理掉落物品过载的区块，坐标可点击传送到对应区块</li>
@@ -295,7 +297,7 @@ public class SweeperMaid {
 	/**
 	 * 执行清理操作喵~
 	 * <p>
-	 * 扫描所有维度的实体，清理掉落物品和未命名的非玩家实体，并将物品存入垃圾箱喵~
+	 * 扫描所有维度的实体，清理掉落物品和未命名的生物实体，并将物品存入垃圾箱喵~
 	 * 清理完成后向玩家发送统计信息和垃圾箱访问提示喵~
 	 * </p>
 	 *
@@ -512,7 +514,10 @@ public class SweeperMaid {
 					}
 				}
 			}
-		} else if (entity != null && !(entity instanceof Player) && !entity.hasCustomName()) {
+		} else if (entity instanceof LivingEntity living
+				&& !(entity instanceof Player)
+				&& !(entity instanceof ArmorStand)
+				&& !entity.hasCustomName()) {
 			extraEntities.incrementAndGet();
 			killedEntities.add(entity);
 		}
