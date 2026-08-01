@@ -188,11 +188,60 @@ public final class SMSavedData extends SavedData {
 					}
 				}
 			}
-			// If we reach here, even clearing everything could not fit (e.g., stack larger
-			// than a single empty dustbin's capacity). Fall back: put into the first dustbin
-			// and let addItem return the remainder (which is dropped).
-			this.dustbins.get(0).addItem(stack);
+		// If we reach here, even clearing everything could not fit (e.g., stack larger
+		// than a single empty dustbin's capacity). Fall back: put into the first dustbin
+		// and let addItem return the remainder (which is dropped).
+		this.dustbins.get(0).addItem(stack);
+	}
+
+	/**
+	 * 清空指定索引的垃圾箱喵~
+	 * <p>
+	 * 在 {@code synchronized(this.dustbins)} 保护下调用 {@link SimpleContainer#clearContent()}，
+	 * 并标记存档为脏以便落盘。
+	 * </p>
+	 *
+	 * @param index 垃圾箱索引喵~
+	 * @return 实际被清空的物品槽数喵~ 若索引越界返回 0
+	 */
+	public int clearDustbin(int index) {
+		synchronized (this.dustbins) {
+			if (index < 0 || index >= this.dustbins.size()) {
+				return 0;
+			}
+			SimpleContainer dustbin = this.dustbins.get(index);
+			int cleared = 0;
+			for (int i = 0; i < dustbin.getContainerSize(); ++i) {
+				if (!dustbin.getItem(i).isEmpty()) {
+					cleared += 1;
+				}
+			}
+			dustbin.clearContent();
+			this.setDirty();
+			return cleared;
 		}
+	}
+
+	/**
+	 * 清空所有垃圾箱喵~
+	 * <p>
+	 * 在 {@code synchronized(this.dustbins)} 保护下逐个调用 {@link SimpleContainer#clearContent()}，
+	 * 并标记存档为脏以便落盘。
+	 * </p>
+	 *
+	 * @return 被清空的垃圾箱数量喵~
+	 */
+	public int clearAllDustbins() {
+		synchronized (this.dustbins) {
+			int cleared = 0;
+			for (SimpleContainer dustbin : this.dustbins) {
+				dustbin.clearContent();
+				cleared += 1;
+			}
+			this.setDirty();
+			return cleared;
+		}
+	}
 	}
 
 	/**

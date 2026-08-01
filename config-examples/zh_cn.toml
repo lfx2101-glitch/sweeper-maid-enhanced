@@ -30,6 +30,9 @@
     #Permission level of a player to clean immediately.
     #Range: 0 ~ 4
     PERMISSION_LEVEL_CLEAN = 2
+    #Permission level of a player to manually clear dustbins via /sweepermaid clear-dustbin [index].
+    #Range: 0 ~ 4
+    PERMISSION_LEVEL_CLEAR_DUSTBIN = 2
     #Independent chunk overload check interval (in seconds). If 0, disable independent chunk overload detection.
     #Range: 0 ~ 360000
     CHUNK_OVERLOAD_CHECK_INTERVAL = 30

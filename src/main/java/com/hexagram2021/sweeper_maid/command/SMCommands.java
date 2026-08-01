@@ -37,6 +37,7 @@ import java.util.Map;
  * <ul>
  *     <li>{@code /sweepermaid dustbin [index]} - 打开指定索引的垃圾箱界面喵~</li>
  *     <li>{@code /sweepermaid clean} - 立即执行清理操作喵~</li>
+ *     <li>{@code /sweepermaid clear-dustbin [index]} - 手动清空指定索引的垃圾箱；不传 index 则清空全部喵~</li>
  *     <li>{@code /sweepermaid tp <x> <z>} - 传送到区块中心顶部（用于区块过载消息中的点击事件）喵~</li>
  *     <li>{@code /sweepermaid config list} - 列出所有可通过命令修改的配置键喵~</li>
  *     <li>{@code /sweepermaid config get <key>} - 查询指定配置键的当前值喵~</li>
@@ -111,6 +112,13 @@ public final class SMCommands {
 		root.then(Commands.literal("clean")
 				.requires(stack -> stack.hasPermission(SMCommonConfig.PERMISSION_LEVEL_CLEAN.get()))
 				.executes(context -> clean()));
+
+		root.then(Commands.literal("clear-dustbin")
+				.requires(stack -> stack.hasPermission(SMCommonConfig.PERMISSION_LEVEL_CLEAR_DUSTBIN.get()))
+				.executes(context -> clearDustbin(context.getSource(), -1))
+				.then(Commands.argument("index", IntegerArgumentType.integer(0))
+						.executes(context -> clearDustbin(context.getSource(),
+								IntegerArgumentType.getInteger(context, "index")))));
 
 		root.then(Commands.literal("tp")
 				.requires(stack -> stack.hasPermission(SMCommonConfig.PERMISSION_LEVEL_TP.get()))
@@ -197,6 +205,36 @@ public final class SMCommands {
 	 */
 	private static int clean() {
 		SweeperMaid.clean.run();
+		return 1;
+	}
+
+	/**
+	 * 手动清空垃圾箱喵~
+	 * <p>
+	 * 不传 index（{@code index < 0}）时清空全部垃圾箱；传合法 index 时只清空该索引垃圾箱。
+	 * 权限由命令注册时的 {@code PERMISSION_LEVEL_CLEAR_DUSTBIN} 控制。
+	 * </p>
+	 *
+	 * @param source 命令源喵~
+	 * @param index  垃圾箱索引；{@code -1} 表示清空全部喵~
+	 * @return 命令执行结果码喵~
+	 */
+	private static int clearDustbin(CommandSourceStack source, int index) {
+		SMSavedData instance = SMSavedData.getInstance();
+		if (index < 0) {
+			int cleared = instance.clearAllDustbins();
+			final int bins = cleared;
+			source.sendSuccess(() -> Component.literal("[Sweeper Maid] Cleared all " + bins + " dustbin(s)."), true);
+			return 1;
+		}
+		if (index >= SMCommonConfig.DUSTBIN_COUNT.get()) {
+			source.sendFailure(Component.literal(SMCommonConfig.MESSAGE_WRONG_DUSTBIN.get()));
+			return 0;
+		}
+		int cleared = instance.clearDustbin(index);
+		final int slots = cleared;
+		source.sendSuccess(() -> Component.literal("[Sweeper Maid] Cleared dustbin " + index
+				+ " (" + slots + " slot(s) emptied)."), true);
 		return 1;
 	}
 

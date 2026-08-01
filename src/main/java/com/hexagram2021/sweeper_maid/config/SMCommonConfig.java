@@ -88,6 +88,10 @@ public final class SMCommonConfig {
 	 */
 	public static final ForgeConfigSpec.IntValue PERMISSION_LEVEL_CLEAN;
 	/**
+	 * 手动清空垃圾箱所需的权限等级喵~
+	 */
+	public static final ForgeConfigSpec.IntValue PERMISSION_LEVEL_CLEAR_DUSTBIN;
+	/**
 	 * 区块过载独立检查间隔（秒），0 表示禁用区块过载检测喵~
 	 */
 	public static final ForgeConfigSpec.IntValue CHUNK_OVERLOAD_CHECK_INTERVAL;
@@ -139,6 +143,8 @@ public final class SMCommonConfig {
 				.define("CHAT_MESSAGE_AFTER_SWEEP", "[Sweeper Maid]: Anything's missing? Let's checkout the dustbin:");
 		PERMISSION_LEVEL_DUSTBIN = BUILDER.comment("Permission level of a player to open the dustbin.").defineInRange("PERMISSION_LEVEL_DUSTBIN", 0, 0, 4);
 		PERMISSION_LEVEL_CLEAN = BUILDER.comment("Permission level of a player to clean immediately.").defineInRange("PERMISSION_LEVEL_CLEAN", 2, 0, 4);
+		PERMISSION_LEVEL_CLEAR_DUSTBIN = BUILDER.comment("Permission level of a player to manually clear dustbins via /sweepermaid clear-dustbin [index].")
+				.defineInRange("PERMISSION_LEVEL_CLEAR_DUSTBIN", 2, 0, 4);
 		CHUNK_OVERLOAD_CHECK_INTERVAL = BUILDER.comment("Independent chunk overload check interval (in seconds). If 0, disable independent chunk overload detection.")
 				.defineInRange("CHUNK_OVERLOAD_CHECK_INTERVAL", 30, 0, 360000);
 		CHUNK_OVERLOAD_ENTITY_THRESHOLD = BUILDER.comment("Dropped item entity count in a single chunk before triggering an independent cleanup of that chunk.")
@@ -177,6 +183,7 @@ public final class SMCommonConfig {
 		EDITABLE.put("DUSTBIN_COUNT", DUSTBIN_COUNT);
 		EDITABLE.put("PERMISSION_LEVEL_DUSTBIN", PERMISSION_LEVEL_DUSTBIN);
 		EDITABLE.put("PERMISSION_LEVEL_CLEAN", PERMISSION_LEVEL_CLEAN);
+		EDITABLE.put("PERMISSION_LEVEL_CLEAR_DUSTBIN", PERMISSION_LEVEL_CLEAR_DUSTBIN);
 		EDITABLE.put("CHUNK_OVERLOAD_CHECK_INTERVAL", CHUNK_OVERLOAD_CHECK_INTERVAL);
 		EDITABLE.put("CHUNK_OVERLOAD_ENTITY_THRESHOLD", CHUNK_OVERLOAD_ENTITY_THRESHOLD);
 		EDITABLE.put("PERMISSION_LEVEL_TP", PERMISSION_LEVEL_TP);

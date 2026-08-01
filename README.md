@@ -24,6 +24,7 @@ Fork of [Viola-Siemens/Sweeper-Maid](https://github.com/Viola-Siemens/Sweeper-Ma
 |---|---|---|
 | `/sweepermaid dustbin [index]` | `PERMISSION_LEVEL_DUSTBIN` (default 0) | Open dustbin container `index` (0..DUSTBIN_COUNT-1). |
 | `/sweepermaid clean` | `PERMISSION_LEVEL_CLEAN` (default 2) | Trigger a full sweep immediately (resets the countdown). |
+| `/sweepermaid clear-dustbin [index]` | `PERMISSION_LEVEL_CLEAR_DUSTBIN` (default 2) | Manually empty dustbin `index` (0..DUSTBIN_COUNT-1). Omit `index` to clear **all** dustbins. Contents are discarded (not restored to the world). |
 | `/sweepermaid tp <x> <z>` | `PERMISSION_LEVEL_TP` (default 2) | Teleport to the top of chunk center `(x, z)`. Used by the chunk-overload message's clickable text. |
 | `/sweepermaid config list` | 2 (op) | List all config keys editable via command. |
 | `/sweepermaid config get <key>` | 2 (op) | Show the current value of `key`. Tab-completion on `key`. |
@@ -33,7 +34,7 @@ Fork of [Viola-Siemens/Sweeper-Maid](https://github.com/Viola-Siemens/Sweeper-Ma
 
 ### Config keys editable via command
 
-- **Integer keys** (via `set`): `ITEM_SWEEP_INTERVAL`, `DUSTBIN_COUNT`, `PERMISSION_LEVEL_DUSTBIN`, `PERMISSION_LEVEL_CLEAN`, `CHUNK_OVERLOAD_CHECK_INTERVAL`, `CHUNK_OVERLOAD_ENTITY_THRESHOLD`, `PERMISSION_LEVEL_TP`.
+- **Integer keys** (via `set`): `ITEM_SWEEP_INTERVAL`, `DUSTBIN_COUNT`, `PERMISSION_LEVEL_DUSTBIN`, `PERMISSION_LEVEL_CLEAN`, `PERMISSION_LEVEL_CLEAR_DUSTBIN`, `CHUNK_OVERLOAD_CHECK_INTERVAL`, `CHUNK_OVERLOAD_ENTITY_THRESHOLD`, `PERMISSION_LEVEL_TP`.
 - **String key** (via `set`): `DUSTBIN_NAME`.
 - **List keys** (via `add` / `remove`): `ITEM_WHITELIST`, `ITEM_BLACKLIST`, `ENTITY_WHITELIST`.
 
@@ -51,6 +52,7 @@ Message templates (`MESSAGE_*`, `CHAT_MESSAGE_AFTER_SWEEP`, `CHUNK_OVERLOAD_MESS
 | `DUSTBIN_COUNT` | int | `8` | Number of dustbins (1..64). Adjusted on next server tick. |
 | `PERMISSION_LEVEL_DUSTBIN` | int | `0` | Op level required to open dustbin. |
 | `PERMISSION_LEVEL_CLEAN` | int | `2` | Op level required to `/sweepermaid clean`. |
+| `PERMISSION_LEVEL_CLEAR_DUSTBIN` | int | `2` | Op level required to `/sweepermaid clear-dustbin [index]`. |
 | `CHUNK_OVERLOAD_CHECK_INTERVAL` | int | `30` | Seconds between independent chunk-overload scans. 0 disables. |
 | `CHUNK_OVERLOAD_ENTITY_THRESHOLD` | int | `200` | Dropped-item entities in one chunk that triggers an independent cleanup of that chunk. |
 | `CHUNK_OVERLOAD_MESSAGE` | string | (text) | Chat message after an independent chunk-overload cleanup. `$1=x $2=z $3=count`. The `$1` and `$2` fragments are made clickable (run `/sweepermaid tp`). File-only. |
@@ -93,6 +95,7 @@ The built jar will be in `build/libs/`.
 |---|---|---|
 | `/sweepermaid dustbin [index]` | `PERMISSION_LEVEL_DUSTBIN`（默认 0） | 打开索引为 `index` 的垃圾箱（0..DUSTBIN_COUNT-1）。 |
 | `/sweepermaid clean` | `PERMISSION_LEVEL_CLEAN`（默认 2） | 立即触发一次完整清扫（重置倒计时）。 |
+| `/sweepermaid clear-dustbin [index]` | `PERMISSION_LEVEL_CLEAR_DUSTBIN`（默认 2） | 手动清空索引为 `index` 的垃圾箱（0..DUSTBIN_COUNT-1）；不传 `index` 则清空**全部**垃圾箱。物品会被丢弃，不会回放到世界。 |
 | `/sweepermaid tp <x> <z>` | `PERMISSION_LEVEL_TP`（默认 2） | 传送到区块中心 `(x, z)` 的顶部。区块过载消息中的可点击文字会用这条命令。 |
 | `/sweepermaid config list` | 2（op） | 列出所有可通过命令修改的配置键。 |
 | `/sweepermaid config get <key>` | 2（op） | 查询 `key` 的当前值。`key` 支持 Tab 补全。 |
@@ -102,7 +105,7 @@ The built jar will be in `build/libs/`.
 
 ### 可通过命令修改的配置键
 
-- **整型键**（通过 `set`）：`ITEM_SWEEP_INTERVAL`、`DUSTBIN_COUNT`、`PERMISSION_LEVEL_DUSTBIN`、`PERMISSION_LEVEL_CLEAN`、`CHUNK_OVERLOAD_CHECK_INTERVAL`、`CHUNK_OVERLOAD_ENTITY_THRESHOLD`、`PERMISSION_LEVEL_TP`。
+- **整型键**（通过 `set`）：`ITEM_SWEEP_INTERVAL`、`DUSTBIN_COUNT`、`PERMISSION_LEVEL_DUSTBIN`、`PERMISSION_LEVEL_CLEAN`、`PERMISSION_LEVEL_CLEAR_DUSTBIN`、`CHUNK_OVERLOAD_CHECK_INTERVAL`、`CHUNK_OVERLOAD_ENTITY_THRESHOLD`、`PERMISSION_LEVEL_TP`。
 - **字符串键**（通过 `set`）：`DUSTBIN_NAME`。
 - **列表键**（通过 `add` / `remove`）：`ITEM_WHITELIST`、`ITEM_BLACKLIST`、`ENTITY_WHITELIST`。
 
@@ -120,6 +123,7 @@ The built jar will be in `build/libs/`.
 | `DUSTBIN_COUNT` | int | `8` | 垃圾箱数量（1..64），下个 tick 生效。 |
 | `PERMISSION_LEVEL_DUSTBIN` | int | `0` | 打开垃圾箱所需权限等级。 |
 | `PERMISSION_LEVEL_CLEAN` | int | `2` | 执行 `/sweepermaid clean` 所需权限等级。 |
+| `PERMISSION_LEVEL_CLEAR_DUSTBIN` | int | `2` | 执行 `/sweepermaid clear-dustbin [index]` 所需权限等级。 |
 | `CHUNK_OVERLOAD_CHECK_INTERVAL` | int | `30` | 独立区块过载检查间隔（秒）。0 = 禁用。 |
 | `CHUNK_OVERLOAD_ENTITY_THRESHOLD` | int | `200` | 单区块掉落物实体阈值，超过则独立清理该区块。 |
 | `CHUNK_OVERLOAD_MESSAGE` | string | (文本) | 区块过载独立清理后的聊天消息。`$1=x $2=z $3=count`。模板中的 `$1` / `$2` 坐标段会被设为可点击（执行 `/sweepermaid tp`）。仅文件改。 |
