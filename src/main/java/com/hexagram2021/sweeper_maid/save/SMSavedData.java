@@ -242,7 +242,6 @@ public final class SMSavedData extends SavedData {
 			return cleared;
 		}
 	}
-	}
 
 	/**
 	 * 获取指定索引的垃圾箱容器喵~
