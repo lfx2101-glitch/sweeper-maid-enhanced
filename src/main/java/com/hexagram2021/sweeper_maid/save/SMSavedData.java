@@ -170,17 +170,6 @@ public final class SMSavedData extends SavedData {
 			for (int i = this.dustbins.size() - 1; i >= 0; --i) {
 				SimpleContainer victim = this.dustbins.get(i);
 				victim.clearContent();
-				// Re-check: a lower-index dustbin may now still be unable to add because
-				// we only cleared a high-index one. But canAddItem depends only on each
-				// dustbin's own slots. The first (index 0) dustbin is full and was not cleared.
-				// So we need to try placing again after each clear; put into the lowest-index
-				// dustbin that now has space — which will be a cleared one once we reach it.
-				// However, to honor "new items -> low index", we attempt insertion into
-				// the lowest-index dustbin that has space (typically the one at index 0
-				// won't have space unless it was already empty). Simplest correct behavior:
-				// after clearing some bins, the first (lowest index) one that canAddItem is
-				// where we put it. Since we clear from high to low, eventually the bin at
-				// index 0 may itself be cleared if all others insufficient.
 				for (SimpleContainer dustbin : this.dustbins) {
 					if (dustbin.canAddItem(stack)) {
 						dustbin.addItem(stack);
@@ -188,10 +177,11 @@ public final class SMSavedData extends SavedData {
 					}
 				}
 			}
-		// If we reach here, even clearing everything could not fit (e.g., stack larger
-		// than a single empty dustbin's capacity). Fall back: put into the first dustbin
-		// and let addItem return the remainder (which is dropped).
-		this.dustbins.get(0).addItem(stack);
+			// If we reach here, even clearing everything could not fit (e.g., stack larger
+			// than a single empty dustbin's capacity). Fall back: put into the first dustbin
+			// and let addItem return the remainder (which is dropped).
+			this.dustbins.get(0).addItem(stack);
+		}
 	}
 
 	/**
